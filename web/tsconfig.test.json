@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "outDir": ".test-dist",
+    "rootDir": "."
+  },
+  "include": [
+    "tests/cadence.test.ts",
+    "src/engine/scheduleEngine.ts",
+    "src/models/types.ts",
+    "src/models/focusPacks.ts",
+    "src/storage/localDb.ts",
+    "src/sync/syncTypes.ts",
+    "src/sync/backupJsonCodec.ts",
+    "src/sync/syncSnapshotStore.ts",
+    "src/sync/calDavSyncAdapter.ts",
+    "src/utils/colorCodec.ts"
+  ]
+}

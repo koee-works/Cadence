@@ -1,0 +1,317 @@
+import React from 'react';
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Edit3,
+  Link2,
+} from 'lucide-react';
+import { RoutineItemUi } from '../models/types';
+import { argbToCssHex, argbWithAlpha } from '../utils/colorCodec';
+import {
+  formatClockTime,
+  formatCountdown,
+  formatDurationMinutes,
+  formatRelativeAgo,
+} from '../utils/timeFormatters';
+import { CadenceArcProgressRing } from './CadenceArcProgressRing';
+import { TagChipPill } from './TagChipPill';
+import { UrgencyPill } from './UrgencyPill';
+
+interface RoutineTimerCardProps {
+  item: RoutineItemUi;
+  nowMillis: number;
+  use24Hour: boolean;
+  showSeconds: boolean;
+  defaultSnoozeMinutes: number;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onQuickLog: () => void;
+  onQuickLogWithNote: () => void;
+  onSnooze: () => void;
+  onOpenDetail: () => void;
+  onTagClick?: (tagId: number) => void;
+}
+
+export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
+  item,
+  nowMillis,
+  use24Hour,
+  showSeconds,
+  defaultSnoozeMinutes,
+  expanded,
+  onToggleExpand,
+  onQuickLog,
+  onQuickLogWithNote,
+  onSnooze,
+  onOpenDetail,
+  onTagClick,
+}) => {
+  const { routine, tags, dependsOnRoutine, downstreamRoutines, urgency, progressFraction, effectiveDueMillis, todayCount } =
+    item;
+
+  const isPaused = !routine.isActive;
+  const isWaiting = urgency === 'WAITING_DEPENDENCY';
+  const showSnooze = urgency === 'OVERDUE' || urgency === 'DUE_SOON';
+
+  const ruleSubtitle = (() => {
+    switch (routine.ruleType) {
+      case 'AFTER_COMPLETION':
+        return `Every ${formatDurationMinutes(routine.intervalMinutes)} after log`;
+      case 'DAILY_LOOP':
+        return `Daily loop • every ${formatDurationMinutes(routine.intervalMinutes)}`;
+      case 'AFTER_DEPENDENCY':
+        return dependsOnRoutine
+          ? routine.dependencyDelayMinutes > 0
+            ? `${formatDurationMinutes(routine.dependencyDelayMinutes)} after ${dependsOnRoutine.name}`
+            : `Follows ${dependsOnRoutine.name}`
+          : 'Dependent step';
+      case 'MANUAL_ONLY':
+        return 'Log anytime';
+    }
+  })();
+
+  const borderTint =
+    urgency === 'OVERDUE'
+      ? 'var(--overdue-fg)'
+      : urgency === 'DUE_SOON'
+        ? 'var(--due-soon-fg)'
+        : undefined;
+
+  return (
+    <div
+      className="card"
+      style={{
+        padding: 16,
+        borderColor: borderTint ? `${borderTint}44` : 'var(--card-border)',
+        opacity: isPaused ? 0.72 : 1,
+      }}
+    >
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onToggleExpand}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onToggleExpand();
+          }
+        }}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+          cursor: 'pointer',
+          textAlign: 'left',
+        }}
+      >
+        <CadenceArcProgressRing
+          progress={progressFraction}
+          colorArgb={routine.colorArgb}
+          iconKey={routine.iconKey}
+          size={56}
+          strokeWidth={5}
+          isPaused={isPaused}
+          isWaiting={isWaiting}
+        />
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="row-gap-8" style={{ flexWrap: 'wrap' }}>
+            <span
+              className="font-display"
+              style={{
+                fontSize: 17,
+                fontWeight: 700,
+                color: 'var(--on-surface)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {routine.name}
+            </span>
+            {todayCount > 0 && (
+              <span
+                className="count-badge"
+                style={{
+                  background: argbWithAlpha(routine.colorArgb, 0.14),
+                  color: argbToCssHex(routine.colorArgb),
+                }}
+              >
+                {todayCount}x
+              </span>
+            )}
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+              marginTop: 4,
+            }}
+          >
+            {effectiveDueMillis != null && routine.isActive ? (
+              <>
+                <span
+                  className="font-mono"
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color:
+                      urgency === 'OVERDUE'
+                        ? 'var(--overdue-fg)'
+                        : urgency === 'DUE_SOON'
+                          ? 'var(--due-soon-fg)'
+                          : 'var(--primary)',
+                  }}
+                >
+                  {formatCountdown(effectiveDueMillis, nowMillis, showSeconds)}
+                </span>
+                <span className="muted-text">
+                  • Due {formatClockTime(effectiveDueMillis, use24Hour)}
+                </span>
+              </>
+            ) : (
+              <>
+                <UrgencyPill urgency={urgency} />
+                <span className="muted-text">{ruleSubtitle}</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="row-gap-8" style={{ flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            className="icon-btn icon-btn-tonal"
+            onClick={onQuickLog}
+            aria-label={`Log ${routine.name}`}
+            title={`Log ${routine.name}`}
+          >
+            <Check size={20} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onToggleExpand}
+            aria-label={expanded ? `Collapse ${routine.name}` : `Expand ${routine.name}`}
+          >
+            {expanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          </button>
+        </div>
+      </div>
+
+      {expanded && (
+        <div
+          className="col-gap-12"
+          style={{
+            marginTop: 14,
+            paddingTop: 14,
+            borderTop: '1px solid var(--card-border)',
+          }}
+        >
+          <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div className="row-gap-8">
+              <UrgencyPill urgency={urgency} />
+              <span className="muted-text">{ruleSubtitle}</span>
+            </div>
+            {routine.lastLoggedAtMillis != null && (
+              <span className="muted-text">
+                Last: {formatRelativeAgo(routine.lastLoggedAtMillis, nowMillis)} (
+                {formatClockTime(routine.lastLoggedAtMillis, use24Hour)})
+              </span>
+            )}
+          </div>
+
+          {routine.ruleType === 'AFTER_DEPENDENCY' && dependsOnRoutine && (
+            <div
+              style={{
+                background: 'var(--waiting-bg)',
+                color: 'var(--waiting-fg)',
+                borderRadius: 'var(--r-sm)',
+                padding: '9px 12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              <Link2 size={16} />
+              <span>
+                {effectiveDueMillis != null
+                  ? `Triggered by ${dependsOnRoutine.name} — ready at ${formatClockTime(effectiveDueMillis, use24Hour)}`
+                  : `Starts automatically ${routine.dependencyDelayMinutes > 0 ? `${formatDurationMinutes(routine.dependencyDelayMinutes)} after` : 'when'} ${dependsOnRoutine.name} is logged`}
+              </span>
+            </div>
+          )}
+
+          {downstreamRoutines.length > 0 && (
+            <div
+              className="row-gap-8"
+              style={{
+                fontSize: 12,
+                color: 'var(--primary)',
+                fontWeight: 700,
+              }}
+            >
+              <Link2 size={14} />
+              <span>Starts {downstreamRoutines.map((d) => d.name).join(', ')}</span>
+            </div>
+          )}
+
+          {tags.length > 0 && (
+            <div className="wrap-row">
+              {tags.map((tag) => (
+                <TagChipPill
+                  key={tag.id}
+                  tag={tag}
+                  onClick={onTagClick ? () => onTagClick(tag.id) : undefined}
+                />
+              ))}
+            </div>
+          )}
+
+          {routine.notes.trim().length > 0 && (
+            <p className="muted-text" style={{ margin: 0 }}>
+              {routine.notes}
+            </p>
+          )}
+
+          <div className="wrap-row" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="wrap-row">
+              <button type="button" className="btn btn-primary btn-sm" onClick={onQuickLog}>
+                <Check size={16} />
+                {downstreamRoutines.length > 0
+                  ? `Log & Start ${downstreamRoutines.length}`
+                  : 'Log Now'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-tonal btn-sm"
+                onClick={onQuickLogWithNote}
+              >
+                <Edit3 size={15} />
+                Log w/ Note &amp; Time
+              </button>
+              {showSnooze && (
+                <button type="button" className="btn btn-outlined btn-sm" onClick={onSnooze}>
+                  <Clock size={15} />
+                  Snooze {defaultSnoozeMinutes}m
+                </button>
+              )}
+            </div>
+
+            <button type="button" className="btn btn-text btn-sm" onClick={onOpenDetail}>
+              Open details
+              <ArrowUpRight size={15} />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
