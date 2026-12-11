@@ -1,0 +1,466 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA0100012C00000100000001 /* CadenceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100012C00000100000001 /* CadenceApp.swift */; };
+		AA0100022C00000100000001 /* CadenceTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100022C00000100000001 /* CadenceTheme.swift */; };
+		AA0100032C00000100000001 /* CadenceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100032C00000100000001 /* CadenceModels.swift */; };
+		AA0100042C00000100000001 /* RoutineScheduleEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100042C00000100000001 /* RoutineScheduleEngine.swift */; };
+		AA0100052C00000100000001 /* TimeFormatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100052C00000100000001 /* TimeFormatters.swift */; };
+		AA0100062C00000100000001 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100062C00000100000001 /* SettingsStore.swift */; };
+		AA0100072C00000100000001 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100072C00000100000001 /* NotificationManager.swift */; };
+		AA0100082C00000100000001 /* CadenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100082C00000100000001 /* CadenceStore.swift */; };
+		AA0100092C00000100000001 /* SyncModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100092C00000100000001 /* SyncModels.swift */; };
+		AA0100102C00000100000001 /* BackupJsonCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100102C00000100000001 /* BackupJsonCodec.swift */; };
+		AA0100112C00000100000001 /* SyncSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100112C00000100000001 /* SyncSnapshotStore.swift */; };
+		AA0100122C00000100000001 /* WebDavSyncAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100122C00000100000001 /* WebDavSyncAdapter.swift */; };
+		AA0100132C00000100000001 /* CalDavSyncAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100132C00000100000001 /* CalDavSyncAdapter.swift */; };
+		AA0100142C00000100000001 /* GoogleCloudSyncAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100142C00000100000001 /* GoogleCloudSyncAdapter.swift */; };
+		AA0100152C00000100000001 /* SyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100152C00000100000001 /* SyncCoordinator.swift */; };
+		AA0100162C00000100000001 /* SharedComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100162C00000100000001 /* SharedComponents.swift */; };
+		AA0100172C00000100000001 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100172C00000100000001 /* OnboardingView.swift */; };
+		AA0100182C00000100000001 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100182C00000100000001 /* DashboardView.swift */; };
+		AA0100192C00000100000001 /* RoutinesAndTagsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100192C00000100000001 /* RoutinesAndTagsView.swift */; };
+		AA0100202C00000100000001 /* RoutineEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100202C00000100000001 /* RoutineEditorView.swift */; };
+		AA0100212C00000100000001 /* RoutineDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100212C00000100000001 /* RoutineDetailView.swift */; };
+		AA0100222C00000100000001 /* DailySummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100222C00000100000001 /* DailySummaryView.swift */; };
+		AA0100232C00000100000001 /* ProfileManagerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100232C00000100000001 /* ProfileManagerSheet.swift */; };
+		AA0100242C00000100000001 /* SyncAndBackupViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100242C00000100000001 /* SyncAndBackupViews.swift */; };
+		AA0100252C00000100000001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100252C00000100000001 /* SettingsView.swift */; };
+		AA0100262C00000100000001 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100262C00000100000001 /* MainTabView.swift */; };
+		AA0200012C00000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0200012C00000100000001 /* Assets.xcassets */; };
+		DD0100012C00000100000001 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = EE0100012C00000100000001 /* FirebaseCore */; };
+		DD0100022C00000100000001 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = EE0100022C00000100000001 /* FirebaseAuth */; };
+		DD0100032C00000100000001 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = EE0100032C00000100000001 /* FirebaseFirestore */; };
+		DD0100042C00000100000001 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = EE0100042C00000100000001 /* GoogleSignIn */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		CC0100012C00000100000001 /* Cadence.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cadence.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0100012C00000100000001 /* CadenceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceApp.swift; sourceTree = "<group>"; };
+		BB0100022C00000100000001 /* CadenceTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceTheme.swift; sourceTree = "<group>"; };
+		BB0100032C00000100000001 /* CadenceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceModels.swift; sourceTree = "<group>"; };
+		BB0100042C00000100000001 /* RoutineScheduleEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineScheduleEngine.swift; sourceTree = "<group>"; };
+		BB0100052C00000100000001 /* TimeFormatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeFormatters.swift; sourceTree = "<group>"; };
+		BB0100062C00000100000001 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
+		BB0100072C00000100000001 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
+		BB0100082C00000100000001 /* CadenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceStore.swift; sourceTree = "<group>"; };
+		BB0100092C00000100000001 /* SyncModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncModels.swift; sourceTree = "<group>"; };
+		BB0100102C00000100000001 /* BackupJsonCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupJsonCodec.swift; sourceTree = "<group>"; };
+		BB0100112C00000100000001 /* SyncSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncSnapshotStore.swift; sourceTree = "<group>"; };
+		BB0100122C00000100000001 /* WebDavSyncAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDavSyncAdapter.swift; sourceTree = "<group>"; };
+		BB0100132C00000100000001 /* CalDavSyncAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalDavSyncAdapter.swift; sourceTree = "<group>"; };
+		BB0100142C00000100000001 /* GoogleCloudSyncAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleCloudSyncAdapter.swift; sourceTree = "<group>"; };
+		BB0100152C00000100000001 /* SyncCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncCoordinator.swift; sourceTree = "<group>"; };
+		BB0100162C00000100000001 /* SharedComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedComponents.swift; sourceTree = "<group>"; };
+		BB0100172C00000100000001 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		BB0100182C00000100000001 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		BB0100192C00000100000001 /* RoutinesAndTagsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesAndTagsView.swift; sourceTree = "<group>"; };
+		BB0100202C00000100000001 /* RoutineEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineEditorView.swift; sourceTree = "<group>"; };
+		BB0100212C00000100000001 /* RoutineDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineDetailView.swift; sourceTree = "<group>"; };
+		BB0100222C00000100000001 /* DailySummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailySummaryView.swift; sourceTree = "<group>"; };
+		BB0100232C00000100000001 /* ProfileManagerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileManagerSheet.swift; sourceTree = "<group>"; };
+		BB0100242C00000100000001 /* SyncAndBackupViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncAndBackupViews.swift; sourceTree = "<group>"; };
+		BB0100252C00000100000001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		BB0100262C00000100000001 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		BB0200012C00000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB0200022C00000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FF0100012C00000100000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DD0100012C00000100000001 /* FirebaseCore in Frameworks */,
+				DD0100022C00000100000001 /* FirebaseAuth in Frameworks */,
+				DD0100032C00000100000001 /* FirebaseFirestore in Frameworks */,
+				DD0100042C00000100000001 /* GoogleSignIn in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		GG0000002C00000100000001 = {
+			isa = PBXGroup;
+			children = (
+				GG0000012C00000100000001 /* Cadence */,
+				GG0000992C00000100000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		GG0000992C00000100000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				CC0100012C00000100000001 /* Cadence.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		GG0000012C00000100000001 /* Cadence */ = {
+			isa = PBXGroup;
+			children = (
+				GG0100012C00000100000001 /* App */,
+				GG0100022C00000100000001 /* Models */,
+				GG0100032C00000100000001 /* Engine */,
+				GG0100042C00000100000001 /* Preferences */,
+				GG0100052C00000100000001 /* Notifications */,
+				GG0100062C00000100000001 /* Store */,
+				GG0100072C00000100000001 /* Sync */,
+				GG0100082C00000100000001 /* Views */,
+				GG0100092C00000100000001 /* Resources */,
+				BB0200012C00000100000001 /* Assets.xcassets */,
+			);
+			path = Cadence;
+			sourceTree = "<group>";
+		};
+		GG0100012C00000100000001 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100012C00000100000001 /* CadenceApp.swift */,
+				BB0100022C00000100000001 /* CadenceTheme.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		GG0100022C00000100000001 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100032C00000100000001 /* CadenceModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		GG0100032C00000100000001 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100042C00000100000001 /* RoutineScheduleEngine.swift */,
+				BB0100052C00000100000001 /* TimeFormatters.swift */,
+			);
+			path = Engine;
+			sourceTree = "<group>";
+		};
+		GG0100042C00000100000001 /* Preferences */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100062C00000100000001 /* SettingsStore.swift */,
+			);
+			path = Preferences;
+			sourceTree = "<group>";
+		};
+		GG0100052C00000100000001 /* Notifications */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100072C00000100000001 /* NotificationManager.swift */,
+			);
+			path = Notifications;
+			sourceTree = "<group>";
+		};
+		GG0100062C00000100000001 /* Store */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100082C00000100000001 /* CadenceStore.swift */,
+			);
+			path = Store;
+			sourceTree = "<group>";
+		};
+		GG0100072C00000100000001 /* Sync */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100092C00000100000001 /* SyncModels.swift */,
+				BB0100102C00000100000001 /* BackupJsonCodec.swift */,
+				BB0100112C00000100000001 /* SyncSnapshotStore.swift */,
+				BB0100122C00000100000001 /* WebDavSyncAdapter.swift */,
+				BB0100132C00000100000001 /* CalDavSyncAdapter.swift */,
+				BB0100142C00000100000001 /* GoogleCloudSyncAdapter.swift */,
+				BB0100152C00000100000001 /* SyncCoordinator.swift */,
+			);
+			path = Sync;
+			sourceTree = "<group>";
+		};
+		GG0100082C00000100000001 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100162C00000100000001 /* SharedComponents.swift */,
+				BB0100172C00000100000001 /* OnboardingView.swift */,
+				BB0100182C00000100000001 /* DashboardView.swift */,
+				BB0100192C00000100000001 /* RoutinesAndTagsView.swift */,
+				BB0100202C00000100000001 /* RoutineEditorView.swift */,
+				BB0100212C00000100000001 /* RoutineDetailView.swift */,
+				BB0100222C00000100000001 /* DailySummaryView.swift */,
+				BB0100232C00000100000001 /* ProfileManagerSheet.swift */,
+				BB0100242C00000100000001 /* SyncAndBackupViews.swift */,
+				BB0100252C00000100000001 /* SettingsView.swift */,
+				BB0100262C00000100000001 /* MainTabView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		GG0100092C00000100000001 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				BB0200022C00000100000001 /* Info.plist */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		TT0100012C00000100000001 /* Cadence */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CF0100032C00000100000001 /* Build configuration list for PBXNativeTarget "Cadence" */;
+			buildPhases = (
+				PP0100012C00000100000001 /* Sources */,
+				FF0100012C00000100000001 /* Frameworks */,
+				PP0100022C00000100000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Cadence;
+			packageProductDependencies = (
+				EE0100012C00000100000001 /* FirebaseCore */,
+				EE0100022C00000100000001 /* FirebaseAuth */,
+				EE0100032C00000100000001 /* FirebaseFirestore */,
+				EE0100042C00000100000001 /* GoogleSignIn */,
+			);
+			productName = Cadence;
+			productReference = CC0100012C00000100000001 /* Cadence.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		JJ0100012C00000100000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					TT0100012C00000100000001 = {
+						CreatedOnToolsVersion = 15.4;
+					};
+				};
+			};
+			buildConfigurationList = CF0100002C00000100000001 /* Build configuration list for PBXProject "Cadence" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = GG0000002C00000100000001;
+			packageReferences = (
+				PK0100012C00000100000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				PK0100022C00000100000001 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
+			productRefGroup = GG0000992C00000100000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				TT0100012C00000100000001 /* Cadence */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		PP0100022C00000100000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0200012C00000100000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		PP0100012C00000100000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0100012C00000100000001 /* CadenceApp.swift in Sources */,
+				AA0100022C00000100000001 /* CadenceTheme.swift in Sources */,
+				AA0100032C00000100000001 /* CadenceModels.swift in Sources */,
+				AA0100042C00000100000001 /* RoutineScheduleEngine.swift in Sources */,
+				AA0100052C00000100000001 /* TimeFormatters.swift in Sources */,
+				AA0100062C00000100000001 /* SettingsStore.swift in Sources */,
+				AA0100072C00000100000001 /* NotificationManager.swift in Sources */,
+				AA0100082C00000100000001 /* CadenceStore.swift in Sources */,
+				AA0100092C00000100000001 /* SyncModels.swift in Sources */,
+				AA0100102C00000100000001 /* BackupJsonCodec.swift in Sources */,
+				AA0100112C00000100000001 /* SyncSnapshotStore.swift in Sources */,
+				AA0100122C00000100000001 /* WebDavSyncAdapter.swift in Sources */,
+				AA0100132C00000100000001 /* CalDavSyncAdapter.swift in Sources */,
+				AA0100142C00000100000001 /* GoogleCloudSyncAdapter.swift in Sources */,
+				AA0100152C00000100000001 /* SyncCoordinator.swift in Sources */,
+				AA0100162C00000100000001 /* SharedComponents.swift in Sources */,
+				AA0100172C00000100000001 /* OnboardingView.swift in Sources */,
+				AA0100182C00000100000001 /* DashboardView.swift in Sources */,
+				AA0100192C00000100000001 /* RoutinesAndTagsView.swift in Sources */,
+				AA0100202C00000100000001 /* RoutineEditorView.swift in Sources */,
+				AA0100212C00000100000001 /* RoutineDetailView.swift in Sources */,
+				AA0100222C00000100000001 /* DailySummaryView.swift in Sources */,
+				AA0100232C00000100000001 /* ProfileManagerSheet.swift in Sources */,
+				AA0100242C00000100000001 /* SyncAndBackupViews.swift in Sources */,
+				AA0100252C00000100000001 /* SettingsView.swift in Sources */,
+				AA0100262C00000100000001 /* MainTabView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		CF0100012C00000100000001 /* Debug */ = {
+			isa = PBXBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		CF0100022C00000100000001 /* Release */ = {
+			isa = PBXBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		CF0100042C00000100000001 /* Debug */ = {
+			isa = PBXBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Cadence/Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aistudio.cadence.ios.mvrktq;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		CF0100052C00000100000001 /* Release */ = {
+			isa = PBXBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Cadence/Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aistudio.cadence.ios.mvrktq;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		CF0100002C00000100000001 /* Build configuration list for PBXProject "Cadence" */ = {
+			isa = PBXConfigurationList;
+			buildConfigurations = (
+				CF0100012C00000100000001 /* Debug */,
+				CF0100022C00000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CF0100032C00000100000001 /* Build configuration list for PBXNativeTarget "Cadence" */ = {
+			isa = PBXConfigurationList;
+			buildConfigurations = (
+				CF0100042C00000100000001 /* Debug */,
+				CF0100052C00000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		PK0100012C00000100000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 11.0.0;
+			};
+		};
+		PK0100022C00000100000001 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 8.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		EE0100012C00000100000001 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PK0100012C00000100000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		EE0100022C00000100000001 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PK0100012C00000100000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		EE0100032C00000100000001 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PK0100012C00000100000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		EE0100042C00000100000001 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PK0100022C00000100000001 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = JJ0100012C00000100000001 /* Project object */;
+}

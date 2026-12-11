@@ -1,0 +1,637 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything not explicitly matched below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidServerTimestamps(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidProfile(data, userId, docId) {
+      return data.userId == userId &&
+             data.syncUuid == docId &&
+             isValidId(data.syncUuid) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
+             data.colorArgb is int &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             (!('packKey' in data) || (data.packKey is string && data.packKey.size() >= 1 && data.packKey.size() <= 64)) &&
+             isValidServerTimestamps(data);
+    }
+
+    function isValidTag(data, userId, docId) {
+      return data.userId == userId &&
+             data.syncUuid == docId &&
+             isValidId(data.syncUuid) &&
+             isValidId(data.profileSyncUuid) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.colorArgb is int &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             isValidServerTimestamps(data);
+    }
+
+    function isValidRoutine(data, userId, docId) {
+      return data.userId == userId &&
+             data.syncUuid == docId &&
+             isValidId(data.syncUuid) &&
+             isValidId(data.profileSyncUuid) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+             data.notes is string && data.notes.size() <= 2000 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
+             data.colorArgb is int &&
+             data.ruleType in ['AFTER_COMPLETION', 'DAILY_LOOP', 'AFTER_DEPENDENCY', 'MANUAL_ONLY'] &&
+             data.intervalMinutes is int && data.intervalMinutes >= 1 && data.intervalMinutes <= 525600 &&
+             data.loopWindowStartMinutes is int && data.loopWindowStartMinutes >= 0 && data.loopWindowStartMinutes <= 1439 &&
+             data.loopWindowEndMinutes is int && data.loopWindowEndMinutes >= 0 && data.loopWindowEndMinutes <= 1439 &&
+             data.dependencyDelayMinutes is int && data.dependencyDelayMinutes >= 0 && data.dependencyDelayMinutes <= 525600 &&
+             data.reminderEnabled is bool &&
+             data.alertQuality in ['SILENT_NOTIFICATION', 'STANDARD_NOTIFICATION', 'ALARM'] &&
+             data.reminderOffsetMinutes is int && data.reminderOffsetMinutes >= 0 && data.reminderOffsetMinutes <= 1440 &&
+             data.customReminderText is string && data.customReminderText.size() <= 500 &&
+             data.active is bool &&
+             data.tagSyncUuids is list && data.tagSyncUuids.size() <= 25 &&
+             (data.tagSyncUuids.size() == 0 || isValidId(data.tagSyncUuids[0])) &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             (!('dependsOnSyncUuid' in data) || isValidId(data.dependsOnSyncUuid)) &&
+             (!('nextDueAtMillis' in data) || data.nextDueAtMillis is int) &&
+             (!('lastLoggedAtMillis' in data) || data.lastLoggedAtMillis is int) &&
+             (!('snoozedUntilMillis' in data) || data.snoozedUntilMillis is int) &&
+             isValidServerTimestamps(data);
+    }
+
+    function isValidEventLog(data, userId, docId) {
+      return data.userId == userId &&
+             data.syncUuid == docId &&
+             isValidId(data.syncUuid) &&
+             isValidId(data.profileSyncUuid) &&
+             (!('routineSyncUuid' in data) || isValidId(data.routineSyncUuid)) &&
+             data.routineNameSnapshot is string && data.routineNameSnapshot.size() >= 1 && data.routineNameSnapshot.size() <= 160 &&
+             data.routineIconSnapshot is string && data.routineIconSnapshot.size() >= 1 && data.routineIconSnapshot.size() <= 64 &&
+             data.routineColorArgb is int &&
+             data.loggedAtMillis is int && data.loggedAtMillis >= 0 &&
+             (!('elapsedSincePreviousMillis' in data) || (data.elapsedSincePreviousMillis is int && data.elapsedSincePreviousMillis >= 0)) &&
+             (!('triggeredByRoutineName' in data) || (data.triggeredByRoutineName is string && data.triggeredByRoutineName.size() <= 160)) &&
+             data.triggeredDownstreamNames is string && data.triggeredDownstreamNames.size() <= 1000 &&
+             data.tagSyncUuidsCsv is string && data.tagSyncUuidsCsv.size() <= 2000 &&
+             data.note is string && data.note.size() <= 2000 &&
+             (!('loggedByUid' in data) || isValidId(data.loggedByUid)) &&
+             (!('loggedByName' in data) || (data.loggedByName is string && data.loggedByName.size() <= 120)) &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             isValidServerTimestamps(data);
+    }
+
+    function isValidTombstone(data, userId, docId) {
+      return data.userId == userId &&
+             data.syncUuid == docId &&
+             isValidId(data.syncUuid) &&
+             data.entityType in ['PROFILE', 'ROUTINE', 'TAG', 'EVENT_LOG'] &&
+             data.deletedAtMillis is int && data.deletedAtMillis >= 0 &&
+             isValidServerTimestamps(data);
+    }
+
+    match /users/{userId}/profiles/{profileSyncId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(profileSyncId);
+      allow create: if isOwner(userId) &&
+                       isValidId(profileSyncId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'syncUuid', 'name', 'iconKey', 'colorArgb',
+                         'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'syncUuid', 'name', 'iconKey', 'colorArgb', 'packKey',
+                         'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidProfile(incoming(), userId, profileSyncId);
+      allow update: if isOwner(userId) &&
+                       isValidId(profileSyncId) &&
+                       isValidProfile(incoming(), userId, profileSyncId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().syncUuid == existing().syncUuid &&
+                       incoming().createdAtMillis == existing().createdAtMillis &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'iconKey', 'colorArgb', 'packKey', 'updatedAtMillis', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(profileSyncId);
+    }
+
+    match /users/{userId}/tags/{tagSyncId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(tagSyncId);
+      allow create: if isOwner(userId) &&
+                       isValidId(tagSyncId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'syncUuid', 'profileSyncUuid', 'name', 'colorArgb',
+                         'iconKey', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'syncUuid', 'profileSyncUuid', 'name', 'colorArgb',
+                         'iconKey', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTag(incoming(), userId, tagSyncId);
+      allow update: if isOwner(userId) &&
+                       isValidId(tagSyncId) &&
+                       isValidTag(incoming(), userId, tagSyncId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().syncUuid == existing().syncUuid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'profileSyncUuid', 'name', 'colorArgb', 'iconKey', 'updatedAtMillis', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(tagSyncId);
+    }
+
+    match /users/{userId}/routines/{routineSyncId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(routineSyncId);
+      allow create: if isOwner(userId) &&
+                       isValidId(routineSyncId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'syncUuid', 'profileSyncUuid', 'name', 'notes', 'iconKey',
+                         'colorArgb', 'ruleType', 'intervalMinutes', 'loopWindowStartMinutes',
+                         'loopWindowEndMinutes', 'dependencyDelayMinutes', 'reminderEnabled',
+                         'alertQuality', 'reminderOffsetMinutes', 'customReminderText', 'active',
+                         'tagSyncUuids', 'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'syncUuid', 'profileSyncUuid', 'name', 'notes', 'iconKey',
+                         'colorArgb', 'ruleType', 'intervalMinutes', 'loopWindowStartMinutes',
+                         'loopWindowEndMinutes', 'dependsOnSyncUuid', 'dependencyDelayMinutes',
+                         'reminderEnabled', 'alertQuality', 'reminderOffsetMinutes',
+                         'customReminderText', 'active', 'nextDueAtMillis', 'lastLoggedAtMillis',
+                         'snoozedUntilMillis', 'tagSyncUuids', 'createdAtMillis', 'updatedAtMillis',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRoutine(incoming(), userId, routineSyncId);
+      allow update: if isOwner(userId) &&
+                       isValidId(routineSyncId) &&
+                       isValidRoutine(incoming(), userId, routineSyncId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().syncUuid == existing().syncUuid &&
+                       incoming().createdAtMillis == existing().createdAtMillis &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'profileSyncUuid', 'name', 'notes', 'iconKey', 'colorArgb', 'ruleType',
+                         'intervalMinutes', 'loopWindowStartMinutes', 'loopWindowEndMinutes',
+                         'dependsOnSyncUuid', 'dependencyDelayMinutes', 'reminderEnabled',
+                         'alertQuality', 'reminderOffsetMinutes', 'customReminderText', 'active',
+                         'nextDueAtMillis', 'lastLoggedAtMillis', 'snoozedUntilMillis',
+                         'tagSyncUuids', 'updatedAtMillis', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(routineSyncId);
+    }
+
+    match /users/{userId}/eventLogs/{logSyncId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logSyncId);
+      allow create: if isOwner(userId) &&
+                       isValidId(logSyncId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'syncUuid', 'profileSyncUuid', 'routineNameSnapshot',
+                         'routineIconSnapshot', 'routineColorArgb', 'loggedAtMillis',
+                         'triggeredDownstreamNames', 'tagSyncUuidsCsv', 'note',
+                         'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'syncUuid', 'profileSyncUuid', 'routineSyncUuid',
+                         'routineNameSnapshot', 'routineIconSnapshot', 'routineColorArgb',
+                         'loggedAtMillis', 'elapsedSincePreviousMillis', 'triggeredByRoutineName',
+                         'triggeredDownstreamNames', 'tagSyncUuidsCsv', 'note',
+                         'loggedByUid', 'loggedByName',
+                         'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEventLog(incoming(), userId, logSyncId);
+      allow update: if isOwner(userId) &&
+                       isValidId(logSyncId) &&
+                       isValidEventLog(incoming(), userId, logSyncId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().syncUuid == existing().syncUuid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'profileSyncUuid', 'routineSyncUuid', 'routineNameSnapshot',
+                         'routineIconSnapshot', 'routineColorArgb', 'loggedAtMillis',
+                         'elapsedSincePreviousMillis', 'triggeredByRoutineName',
+                         'triggeredDownstreamNames', 'tagSyncUuidsCsv', 'note',
+                         'loggedByUid', 'loggedByName',
+                         'updatedAtMillis', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(logSyncId);
+    }
+
+    match /users/{userId}/tombstones/{tombstoneId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(tombstoneId);
+      allow create: if isOwner(userId) &&
+                       isValidId(tombstoneId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'syncUuid', 'entityType', 'deletedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'syncUuid', 'entityType', 'deletedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTombstone(incoming(), userId, tombstoneId);
+      allow update: if isOwner(userId) &&
+                       isValidId(tombstoneId) &&
+                       isValidTombstone(incoming(), userId, tombstoneId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().syncUuid == existing().syncUuid &&
+                       incoming().entityType == existing().entityType &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'deletedAtMillis', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(tombstoneId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Shared Profiles & Invite Codes
+    // -------------------------------------------------------------------------
+
+    function isValidInviteCode(code) {
+      return code is string && code.matches('^[A-Z2-9]{4}-[A-Z2-9]{4}$');
+    }
+
+    function isValidSharedProfileDoc(data, docId) {
+      return data.syncUuid == docId &&
+             isValidId(data.syncUuid) &&
+             isValidId(data.ownerUid) &&
+             isValidInviteCode(data.inviteCode) &&
+             data.memberUids is list &&
+             data.memberUids.size() >= 1 &&
+             data.memberUids.size() <= 20 &&
+             data.ownerUid in data.memberUids &&
+             data.memberNames is map &&
+             data.memberNames.size() <= 20 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
+             data.colorArgb is int &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             (!('packKey' in data) || (data.packKey is string && data.packKey.size() >= 1 && data.packKey.size() <= 64)) &&
+             isValidServerTimestamps(data);
+    }
+
+    function isSharedProfileMember(profileSyncId) {
+      return isSignedIn() &&
+             isValidId(profileSyncId) &&
+             exists(/databases/$(database)/documents/sharedProfiles/$(profileSyncId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/sharedProfiles/$(profileSyncId)).data.memberUids;
+    }
+
+    function isValidSharedTag(data, profileSyncId, docId) {
+      return data.syncUuid == docId &&
+             data.profileSyncUuid == profileSyncId &&
+             isValidId(data.syncUuid) &&
+             isValidId(data.profileSyncUuid) &&
+             data.updatedByUid == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.colorArgb is int &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             isValidServerTimestamps(data);
+    }
+
+    function isValidSharedRoutine(data, profileSyncId, docId) {
+      return data.syncUuid == docId &&
+             data.profileSyncUuid == profileSyncId &&
+             isValidId(data.syncUuid) &&
+             isValidId(data.profileSyncUuid) &&
+             data.updatedByUid == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+             data.notes is string && data.notes.size() <= 2000 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
+             data.colorArgb is int &&
+             data.ruleType in ['AFTER_COMPLETION', 'DAILY_LOOP', 'AFTER_DEPENDENCY', 'MANUAL_ONLY'] &&
+             data.intervalMinutes is int && data.intervalMinutes >= 1 && data.intervalMinutes <= 525600 &&
+             data.loopWindowStartMinutes is int && data.loopWindowStartMinutes >= 0 && data.loopWindowStartMinutes <= 1439 &&
+             data.loopWindowEndMinutes is int && data.loopWindowEndMinutes >= 0 && data.loopWindowEndMinutes <= 1439 &&
+             data.dependencyDelayMinutes is int && data.dependencyDelayMinutes >= 0 && data.dependencyDelayMinutes <= 525600 &&
+             data.reminderEnabled is bool &&
+             data.alertQuality in ['SILENT_NOTIFICATION', 'STANDARD_NOTIFICATION', 'ALARM'] &&
+             data.reminderOffsetMinutes is int && data.reminderOffsetMinutes >= 0 && data.reminderOffsetMinutes <= 1440 &&
+             data.customReminderText is string && data.customReminderText.size() <= 500 &&
+             data.active is bool &&
+             data.tagSyncUuids is list && data.tagSyncUuids.size() <= 25 &&
+             (data.tagSyncUuids.size() == 0 || isValidId(data.tagSyncUuids[0])) &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             (!('dependsOnSyncUuid' in data) || isValidId(data.dependsOnSyncUuid)) &&
+             (!('nextDueAtMillis' in data) || data.nextDueAtMillis is int) &&
+             (!('lastLoggedAtMillis' in data) || data.lastLoggedAtMillis is int) &&
+             (!('snoozedUntilMillis' in data) || data.snoozedUntilMillis is int) &&
+             isValidServerTimestamps(data);
+    }
+
+    function isValidSharedEventLog(data, profileSyncId, docId) {
+      return data.syncUuid == docId &&
+             data.profileSyncUuid == profileSyncId &&
+             isValidId(data.syncUuid) &&
+             isValidId(data.profileSyncUuid) &&
+             (!('routineSyncUuid' in data) || isValidId(data.routineSyncUuid)) &&
+             data.routineNameSnapshot is string && data.routineNameSnapshot.size() >= 1 && data.routineNameSnapshot.size() <= 160 &&
+             data.routineIconSnapshot is string && data.routineIconSnapshot.size() >= 1 && data.routineIconSnapshot.size() <= 64 &&
+             data.routineColorArgb is int &&
+             data.loggedAtMillis is int && data.loggedAtMillis >= 0 &&
+             (!('elapsedSincePreviousMillis' in data) || (data.elapsedSincePreviousMillis is int && data.elapsedSincePreviousMillis >= 0)) &&
+             (!('triggeredByRoutineName' in data) || (data.triggeredByRoutineName is string && data.triggeredByRoutineName.size() <= 160)) &&
+             data.triggeredDownstreamNames is string && data.triggeredDownstreamNames.size() <= 1000 &&
+             data.tagSyncUuidsCsv is string && data.tagSyncUuidsCsv.size() <= 2000 &&
+             data.note is string && data.note.size() <= 2000 &&
+             isValidId(data.loggedByUid) &&
+             (!('loggedByName' in data) || (data.loggedByName is string && data.loggedByName.size() <= 120)) &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             isValidServerTimestamps(data);
+    }
+
+    function isValidSharedTombstone(data, docId) {
+      return data.syncUuid == docId &&
+             isValidId(data.syncUuid) &&
+             data.entityType in ['ROUTINE', 'TAG', 'EVENT_LOG'] &&
+             data.deletedByUid == request.auth.uid &&
+             data.deletedAtMillis is int && data.deletedAtMillis >= 0 &&
+             isValidServerTimestamps(data);
+    }
+
+    match /profileInvites/{inviteCode} {
+      // Allow listing only your own invites; allow single-code lookup by signed-in users.
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow get: if isSignedIn() && isValidInviteCode(inviteCode);
+      allow create: if isSignedIn() &&
+                       isValidInviteCode(inviteCode) &&
+                       incoming().keys().hasAll([
+                         'inviteCode', 'profileSyncUuid', 'profileName', 'ownerUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'inviteCode', 'profileSyncUuid', 'profileName', 'ownerUid', 'ownerName',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().inviteCode == inviteCode &&
+                       isValidId(incoming().profileSyncUuid) &&
+                       incoming().profileName is string && incoming().profileName.size() >= 1 && incoming().profileName.size() <= 120 &&
+                       incoming().ownerUid == request.auth.uid &&
+                       (!('ownerName' in incoming()) || (incoming().ownerName is string && incoming().ownerName.size() <= 120)) &&
+                       isValidServerTimestamps(incoming());
+      allow update: if isSignedIn() &&
+                       isValidInviteCode(inviteCode) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().profileSyncUuid == existing().profileSyncUuid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().profileName is string && incoming().profileName.size() >= 1 && incoming().profileName.size() <= 120 &&
+                       (!('ownerName' in incoming()) || (incoming().ownerName is string && incoming().ownerName.size() <= 120)) &&
+                       isValidServerTimestamps(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'profileName', 'ownerName', 'updatedAt'
+                       ]);
+      allow delete: if isSignedIn() && existing().ownerUid == request.auth.uid;
+    }
+
+    match /sharedProfiles/{profileSyncId} {
+      // List queries must filter with .whereArrayContains("memberUids", uid).
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow get: if isSignedIn() &&
+                    isValidId(profileSyncId) &&
+                    request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() &&
+                       isValidId(profileSyncId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'syncUuid', 'ownerUid', 'inviteCode', 'memberUids', 'memberNames',
+                         'name', 'iconKey', 'colorArgb', 'createdAtMillis', 'updatedAtMillis',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'syncUuid', 'ownerUid', 'inviteCode', 'memberUids', 'memberNames',
+                         'name', 'iconKey', 'colorArgb', 'packKey', 'createdAtMillis', 'updatedAtMillis',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSharedProfileDoc(incoming(), profileSyncId);
+      allow update: if isSignedIn() &&
+                       isValidId(profileSyncId) &&
+                       isValidSharedProfileDoc(incoming(), profileSyncId) &&
+                       incoming().syncUuid == existing().syncUuid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAtMillis == existing().createdAtMillis &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Owner rotating inviteCode / managing members / editing profile
+                         (
+                           existing().ownerUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'iconKey', 'colorArgb', 'packKey',
+                             'inviteCode', 'memberUids', 'memberNames',
+                             'updatedAtMillis', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Existing member editing shared profile details (not inviteCode or memberUids)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().inviteCode == existing().inviteCode &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'iconKey', 'colorArgb', 'packKey', 'memberNames',
+                             'updatedAtMillis', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 3: New user joining with an active invite code (appends self to memberUids)
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           exists(/databases/$(database)/documents/profileInvites/$(existing().inviteCode)) &&
+                           incoming().inviteCode == existing().inviteCode &&
+                           incoming().name == existing().name &&
+                           incoming().iconKey == existing().iconKey &&
+                           incoming().colorArgb == existing().colorArgb &&
+                           incoming().updatedAtMillis == existing().updatedAtMillis &&
+                           incoming().memberNames.diff(existing().memberNames).removedKeys().size() == 0 &&
+                           incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberUids', 'memberNames', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 4: Non-owner member leaving the shared profile (removes self from memberUids)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           existing().ownerUid != request.auth.uid &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           incoming().inviteCode == existing().inviteCode &&
+                           incoming().name == existing().name &&
+                           incoming().iconKey == existing().iconKey &&
+                           incoming().colorArgb == existing().colorArgb &&
+                           incoming().updatedAtMillis == existing().updatedAtMillis &&
+                           incoming().memberNames.diff(existing().memberNames).addedKeys().size() == 0 &&
+                           incoming().memberNames.diff(existing().memberNames).changedKeys().size() == 0 &&
+                           incoming().memberNames.diff(existing().memberNames).removedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberUids', 'memberNames', 'updatedAt'
+                           ])
+                         )
+                       );
+      allow delete: if isSignedIn() && existing().ownerUid == request.auth.uid && isValidId(profileSyncId);
+
+      match /tags/{tagSyncId} {
+        allow list: if isSharedProfileMember(profileSyncId);
+        allow get: if isSharedProfileMember(profileSyncId) && isValidId(tagSyncId);
+        allow create: if isSharedProfileMember(profileSyncId) &&
+                         isValidId(tagSyncId) &&
+                         incoming().keys().hasAll([
+                           'syncUuid', 'profileSyncUuid', 'updatedByUid',
+                           'name', 'colorArgb', 'iconKey', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'syncUuid', 'profileSyncUuid', 'updatedByUid', 'memberUids',
+                           'name', 'colorArgb', 'iconKey', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSharedTag(incoming(), profileSyncId, tagSyncId);
+        allow update: if isSharedProfileMember(profileSyncId) &&
+                         isValidId(tagSyncId) &&
+                         isValidSharedTag(incoming(), profileSyncId, tagSyncId) &&
+                         incoming().syncUuid == existing().syncUuid &&
+                         incoming().profileSyncUuid == existing().profileSyncUuid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'updatedByUid', 'memberUids', 'name', 'colorArgb', 'iconKey', 'updatedAtMillis', 'updatedAt'
+                         ]);
+        allow delete: if isSharedProfileMember(profileSyncId) && isValidId(tagSyncId);
+      }
+
+      match /routines/{routineSyncId} {
+        allow list: if isSharedProfileMember(profileSyncId);
+        allow get: if isSharedProfileMember(profileSyncId) && isValidId(routineSyncId);
+        allow create: if isSharedProfileMember(profileSyncId) &&
+                         isValidId(routineSyncId) &&
+                         incoming().keys().hasAll([
+                           'syncUuid', 'profileSyncUuid', 'updatedByUid',
+                           'name', 'notes', 'iconKey', 'colorArgb', 'ruleType', 'intervalMinutes',
+                           'loopWindowStartMinutes', 'loopWindowEndMinutes', 'dependencyDelayMinutes',
+                           'reminderEnabled', 'alertQuality', 'reminderOffsetMinutes', 'customReminderText',
+                           'active', 'tagSyncUuids', 'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'syncUuid', 'profileSyncUuid', 'updatedByUid', 'memberUids',
+                           'name', 'notes', 'iconKey', 'colorArgb', 'ruleType', 'intervalMinutes',
+                           'loopWindowStartMinutes', 'loopWindowEndMinutes', 'dependsOnSyncUuid',
+                           'dependencyDelayMinutes', 'reminderEnabled', 'alertQuality', 'reminderOffsetMinutes',
+                           'customReminderText', 'active', 'nextDueAtMillis', 'lastLoggedAtMillis',
+                           'snoozedUntilMillis', 'tagSyncUuids', 'createdAtMillis', 'updatedAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSharedRoutine(incoming(), profileSyncId, routineSyncId);
+        allow update: if isSharedProfileMember(profileSyncId) &&
+                         isValidId(routineSyncId) &&
+                         isValidSharedRoutine(incoming(), profileSyncId, routineSyncId) &&
+                         incoming().syncUuid == existing().syncUuid &&
+                         incoming().profileSyncUuid == existing().profileSyncUuid &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'updatedByUid', 'memberUids', 'name', 'notes', 'iconKey', 'colorArgb',
+                           'ruleType', 'intervalMinutes', 'loopWindowStartMinutes', 'loopWindowEndMinutes',
+                           'dependsOnSyncUuid', 'dependencyDelayMinutes', 'reminderEnabled', 'alertQuality',
+                           'reminderOffsetMinutes', 'customReminderText', 'active', 'nextDueAtMillis',
+                           'lastLoggedAtMillis', 'snoozedUntilMillis', 'tagSyncUuids', 'updatedAtMillis', 'updatedAt'
+                         ]);
+        allow delete: if isSharedProfileMember(profileSyncId) && isValidId(routineSyncId);
+      }
+
+      match /eventLogs/{logSyncId} {
+        allow list: if isSharedProfileMember(profileSyncId);
+        allow get: if isSharedProfileMember(profileSyncId) && isValidId(logSyncId);
+        allow create: if isSharedProfileMember(profileSyncId) &&
+                         isValidId(logSyncId) &&
+                         incoming().loggedByUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'syncUuid', 'profileSyncUuid', 'routineNameSnapshot',
+                           'routineIconSnapshot', 'routineColorArgb', 'loggedAtMillis',
+                           'triggeredDownstreamNames', 'tagSyncUuidsCsv', 'note',
+                           'loggedByUid', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'syncUuid', 'profileSyncUuid', 'memberUids', 'routineSyncUuid',
+                           'routineNameSnapshot', 'routineIconSnapshot', 'routineColorArgb',
+                           'loggedAtMillis', 'elapsedSincePreviousMillis', 'triggeredByRoutineName',
+                           'triggeredDownstreamNames', 'tagSyncUuidsCsv', 'note',
+                           'loggedByUid', 'loggedByName', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSharedEventLog(incoming(), profileSyncId, logSyncId);
+        allow update: if isSharedProfileMember(profileSyncId) &&
+                         isValidId(logSyncId) &&
+                         isValidSharedEventLog(incoming(), profileSyncId, logSyncId) &&
+                         incoming().syncUuid == existing().syncUuid &&
+                         incoming().profileSyncUuid == existing().profileSyncUuid &&
+                         incoming().loggedByUid == existing().loggedByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'memberUids', 'routineSyncUuid', 'routineNameSnapshot',
+                           'routineIconSnapshot', 'routineColorArgb', 'loggedAtMillis',
+                           'elapsedSincePreviousMillis', 'triggeredByRoutineName',
+                           'triggeredDownstreamNames', 'tagSyncUuidsCsv', 'note',
+                           'loggedByName', 'updatedAtMillis', 'updatedAt'
+                         ]);
+        allow delete: if isSharedProfileMember(profileSyncId) && isValidId(logSyncId);
+      }
+
+      match /tombstones/{tombstoneId} {
+        allow list: if isSharedProfileMember(profileSyncId);
+        allow get: if isSharedProfileMember(profileSyncId) && isValidId(tombstoneId);
+        allow create: if isSharedProfileMember(profileSyncId) &&
+                         isValidId(tombstoneId) &&
+                         incoming().keys().hasAll([
+                           'syncUuid', 'entityType', 'deletedByUid',
+                           'deletedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'syncUuid', 'entityType', 'deletedByUid', 'memberUids',
+                           'deletedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSharedTombstone(incoming(), tombstoneId);
+        allow update: if isSharedProfileMember(profileSyncId) &&
+                         isValidId(tombstoneId) &&
+                         isValidSharedTombstone(incoming(), tombstoneId) &&
+                         incoming().syncUuid == existing().syncUuid &&
+                         incoming().entityType == existing().entityType &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'deletedByUid', 'memberUids', 'deletedAtMillis', 'updatedAt'
+                         ]);
+        allow delete: if isSharedProfileMember(profileSyncId) && isValidId(tombstoneId);
+      }
+    }
+  }
+}

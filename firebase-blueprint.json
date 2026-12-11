@@ -1,0 +1,533 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "Routine workspace/profile scoped to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "syncUuid": {
+          "type": "string",
+          "description": "Stable UUID matching the Firestore document ID."
+        },
+        "name": {
+          "type": "string"
+        },
+        "iconKey": {
+          "type": "string"
+        },
+        "colorArgb": {
+          "type": "integer"
+        },
+        "packKey": {
+          "type": "string"
+        },
+        "createdAtMillis": {
+          "type": "integer"
+        },
+        "updatedAtMillis": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on create."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "syncUuid",
+        "name",
+        "iconKey",
+        "colorArgb",
+        "createdAtMillis",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Tag": {
+      "title": "Tag",
+      "description": "Category tag linked to routines inside a profile.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "syncUuid": {
+          "type": "string"
+        },
+        "profileSyncUuid": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "colorArgb": {
+          "type": "integer"
+        },
+        "iconKey": {
+          "type": "string"
+        },
+        "updatedAtMillis": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on create."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "syncUuid",
+        "profileSyncUuid",
+        "name",
+        "colorArgb",
+        "iconKey",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Routine": {
+      "title": "Routine",
+      "description": "Scheduled or dependency-triggered routine definition and current timer state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "syncUuid": {
+          "type": "string"
+        },
+        "profileSyncUuid": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "iconKey": {
+          "type": "string"
+        },
+        "colorArgb": {
+          "type": "integer"
+        },
+        "ruleType": {
+          "type": "string",
+          "enum": ["AFTER_COMPLETION", "DAILY_LOOP", "AFTER_DEPENDENCY", "MANUAL_ONLY"]
+        },
+        "intervalMinutes": {
+          "type": "integer"
+        },
+        "loopWindowStartMinutes": {
+          "type": "integer"
+        },
+        "loopWindowEndMinutes": {
+          "type": "integer"
+        },
+        "dependsOnSyncUuid": {
+          "type": "string"
+        },
+        "dependencyDelayMinutes": {
+          "type": "integer"
+        },
+        "reminderEnabled": {
+          "type": "boolean"
+        },
+        "alertQuality": {
+          "type": "string",
+          "enum": ["SILENT_NOTIFICATION", "STANDARD_NOTIFICATION", "ALARM"]
+        },
+        "reminderOffsetMinutes": {
+          "type": "integer"
+        },
+        "customReminderText": {
+          "type": "string"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "nextDueAtMillis": {
+          "type": "integer"
+        },
+        "lastLoggedAtMillis": {
+          "type": "integer"
+        },
+        "snoozedUntilMillis": {
+          "type": "integer"
+        },
+        "tagSyncUuids": {
+          "type": "array"
+        },
+        "createdAtMillis": {
+          "type": "integer"
+        },
+        "updatedAtMillis": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on create."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "syncUuid",
+        "profileSyncUuid",
+        "name",
+        "notes",
+        "iconKey",
+        "colorArgb",
+        "ruleType",
+        "intervalMinutes",
+        "loopWindowStartMinutes",
+        "loopWindowEndMinutes",
+        "dependencyDelayMinutes",
+        "reminderEnabled",
+        "alertQuality",
+        "reminderOffsetMinutes",
+        "customReminderText",
+        "active",
+        "tagSyncUuids",
+        "createdAtMillis",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EventLog": {
+      "title": "EventLog",
+      "description": "Completed routine log entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "syncUuid": {
+          "type": "string"
+        },
+        "profileSyncUuid": {
+          "type": "string"
+        },
+        "routineSyncUuid": {
+          "type": "string"
+        },
+        "routineNameSnapshot": {
+          "type": "string"
+        },
+        "routineIconSnapshot": {
+          "type": "string"
+        },
+        "routineColorArgb": {
+          "type": "integer"
+        },
+        "loggedAtMillis": {
+          "type": "integer"
+        },
+        "elapsedSincePreviousMillis": {
+          "type": "integer"
+        },
+        "triggeredByRoutineName": {
+          "type": "string"
+        },
+        "triggeredDownstreamNames": {
+          "type": "string"
+        },
+        "tagSyncUuidsCsv": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "loggedByUid": {
+          "type": "string"
+        },
+        "loggedByName": {
+          "type": "string"
+        },
+        "updatedAtMillis": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on create."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "syncUuid",
+        "profileSyncUuid",
+        "routineNameSnapshot",
+        "routineIconSnapshot",
+        "routineColorArgb",
+        "loggedAtMillis",
+        "triggeredDownstreamNames",
+        "tagSyncUuidsCsv",
+        "note",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SyncTombstone": {
+      "title": "SyncTombstone",
+      "description": "Deletion marker so deletions propagate via latest-edit-wins.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "syncUuid": {
+          "type": "string"
+        },
+        "entityType": {
+          "type": "string",
+          "enum": ["PROFILE", "ROUTINE", "TAG", "EVENT_LOG"]
+        },
+        "deletedAtMillis": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on create."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "syncUuid",
+        "entityType",
+        "deletedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProfileInvite": {
+      "title": "ProfileInvite",
+      "description": "Invite code lookup mapping 8-char code to a shared profile ID.",
+      "type": "object",
+      "properties": {
+        "inviteCode": { "type": "string" },
+        "profileSyncUuid": { "type": "string" },
+        "profileName": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "inviteCode", "profileSyncUuid", "profileName", "ownerUid", "createdAt", "updatedAt"
+      ]
+    },
+    "SharedProfile": {
+      "title": "SharedProfile",
+      "description": "Collaborative routine workspace shared by multiple authenticated users.",
+      "type": "object",
+      "properties": {
+        "syncUuid": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "object" },
+        "name": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "colorArgb": { "type": "integer" },
+        "packKey": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "syncUuid", "ownerUid", "inviteCode", "memberUids", "memberNames",
+        "name", "iconKey", "colorArgb", "createdAtMillis", "updatedAtMillis",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "SharedTag": {
+      "title": "SharedTag",
+      "description": "Tag inside a shared profile.",
+      "type": "object",
+      "properties": {
+        "syncUuid": { "type": "string" },
+        "profileSyncUuid": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "name": { "type": "string" },
+        "colorArgb": { "type": "integer" },
+        "iconKey": { "type": "string" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "syncUuid", "profileSyncUuid", "updatedByUid", "name",
+        "colorArgb", "iconKey", "updatedAtMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "SharedRoutine": {
+      "title": "SharedRoutine",
+      "description": "Routine inside a shared profile.",
+      "type": "object",
+      "properties": {
+        "syncUuid": { "type": "string" },
+        "profileSyncUuid": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "name": { "type": "string" },
+        "notes": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "colorArgb": { "type": "integer" },
+        "ruleType": { "type": "string", "enum": ["AFTER_COMPLETION", "DAILY_LOOP", "AFTER_DEPENDENCY", "MANUAL_ONLY"] },
+        "intervalMinutes": { "type": "integer" },
+        "loopWindowStartMinutes": { "type": "integer" },
+        "loopWindowEndMinutes": { "type": "integer" },
+        "dependsOnSyncUuid": { "type": "string" },
+        "dependencyDelayMinutes": { "type": "integer" },
+        "reminderEnabled": { "type": "boolean" },
+        "alertQuality": { "type": "string", "enum": ["SILENT_NOTIFICATION", "STANDARD_NOTIFICATION", "ALARM"] },
+        "reminderOffsetMinutes": { "type": "integer" },
+        "customReminderText": { "type": "string" },
+        "active": { "type": "boolean" },
+        "nextDueAtMillis": { "type": "integer" },
+        "lastLoggedAtMillis": { "type": "integer" },
+        "snoozedUntilMillis": { "type": "integer" },
+        "tagSyncUuids": { "type": "array" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "syncUuid", "profileSyncUuid", "updatedByUid", "name", "notes", "iconKey",
+        "colorArgb", "ruleType", "intervalMinutes", "loopWindowStartMinutes",
+        "loopWindowEndMinutes", "dependencyDelayMinutes", "reminderEnabled",
+        "alertQuality", "reminderOffsetMinutes", "customReminderText", "active",
+        "tagSyncUuids", "createdAtMillis", "updatedAtMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "SharedEventLog": {
+      "title": "SharedEventLog",
+      "description": "Completed routine log entry inside a shared profile with member attribution.",
+      "type": "object",
+      "properties": {
+        "syncUuid": { "type": "string" },
+        "profileSyncUuid": { "type": "string" },
+        "routineSyncUuid": { "type": "string" },
+        "routineNameSnapshot": { "type": "string" },
+        "routineIconSnapshot": { "type": "string" },
+        "routineColorArgb": { "type": "integer" },
+        "loggedAtMillis": { "type": "integer" },
+        "elapsedSincePreviousMillis": { "type": "integer" },
+        "triggeredByRoutineName": { "type": "string" },
+        "triggeredDownstreamNames": { "type": "string" },
+        "tagSyncUuidsCsv": { "type": "string" },
+        "note": { "type": "string" },
+        "loggedByUid": { "type": "string" },
+        "loggedByName": { "type": "string" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "syncUuid", "profileSyncUuid", "routineNameSnapshot", "routineIconSnapshot",
+        "routineColorArgb", "loggedAtMillis", "triggeredDownstreamNames",
+        "tagSyncUuidsCsv", "note", "loggedByUid", "updatedAtMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "SharedTombstone": {
+      "title": "SharedTombstone",
+      "description": "Deletion marker scoped to a shared profile.",
+      "type": "object",
+      "properties": {
+        "syncUuid": { "type": "string" },
+        "entityType": { "type": "string", "enum": ["ROUTINE", "TAG", "EVENT_LOG"] },
+        "deletedByUid": { "type": "string" },
+        "deletedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "syncUuid", "entityType", "deletedByUid", "deletedAtMillis", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profiles/{profileSyncId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Per-user synced routine workspace profiles."
+    },
+    "/users/{userId}/tags/{tagSyncId}": {
+      "schema": { "$ref": "#/entities/Tag" },
+      "description": "Per-user synced routine tags."
+    },
+    "/users/{userId}/routines/{routineSyncId}": {
+      "schema": { "$ref": "#/entities/Routine" },
+      "description": "Per-user synced routines and active schedule state."
+    },
+    "/users/{userId}/eventLogs/{logSyncId}": {
+      "schema": { "$ref": "#/entities/EventLog" },
+      "description": "Per-user synced completion log history."
+    },
+    "/users/{userId}/tombstones/{tombstoneId}": {
+      "schema": { "$ref": "#/entities/SyncTombstone" },
+      "description": "Per-user deletion tombstones for LWW sync."
+    },
+    "/profileInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/ProfileInvite" },
+      "description": "Invite code lookup records for joining shared profiles."
+    },
+    "/sharedProfiles/{profileSyncId}": {
+      "schema": { "$ref": "#/entities/SharedProfile" },
+      "description": "Multi-user collaborative routine workspace profiles."
+    },
+    "/sharedProfiles/{profileSyncId}/tags/{tagSyncId}": {
+      "schema": { "$ref": "#/entities/SharedTag" },
+      "description": "Shared profile synced routine tags."
+    },
+    "/sharedProfiles/{profileSyncId}/routines/{routineSyncId}": {
+      "schema": { "$ref": "#/entities/SharedRoutine" },
+      "description": "Shared profile synced routines."
+    },
+    "/sharedProfiles/{profileSyncId}/eventLogs/{logSyncId}": {
+      "schema": { "$ref": "#/entities/SharedEventLog" },
+      "description": "Shared profile completion logs with author attribution."
+    },
+    "/sharedProfiles/{profileSyncId}/tombstones/{tombstoneId}": {
+      "schema": { "$ref": "#/entities/SharedTombstone" },
+      "description": "Shared profile deletion tombstones."
+    }
+  }
+}

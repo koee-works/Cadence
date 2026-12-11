@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Cadence</string>
+    <string name="nav_dashboard">Today</string>
+    <string name="nav_routines">Routines</string>
+    <string name="nav_summary">Daily</string>
+    <string name="nav_settings">Settings</string>
+    <string name="notification_channel_silent_name">Silent Routine Notifications</string>
+    <string name="notification_channel_silent_desc">Quiet notifications without sound or vibration when a routine is due.</string>
+    <string name="notification_channel_reminders_name">Standard Routine Notifications</string>
+    <string name="notification_channel_reminders_desc">Standard notifications with sound and vibration when routines are due.</string>
+    <string name="notification_channel_alarms_name">Routine Alarms</string>
+    <string name="notification_channel_alarms_desc">Urgent looping alarm alerts for critical routines.</string>
+    <string name="action_log_now">Log Now</string>
+    <string name="action_snooze">Snooze</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_add_routine">New Routine</string>
+    <string name="action_add_tag">New Tag</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_share_summary">Share daily summary</string>
+</resources>

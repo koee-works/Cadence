@@ -1,0 +1,693 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const ALICE_UID = "alice_cadence_123";
+const BOB_UID = "bob_cadence_456";
+
+const [emulatorHost, emulatorPortStr] = (
+  process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
+).split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) {
+    await testEnv.cleanup();
+  }
+});
+
+beforeEach(async () => {
+  if (testEnv) {
+    await testEnv.clearFirestore();
+  }
+});
+
+function pastDate(msAgo = 5000) {
+  return new Date(Date.now() - msAgo);
+}
+
+function validProfileDoc(uid, syncUuid, created = pastDate(10000)) {
+  return {
+    userId: uid,
+    syncUuid,
+    name: "Personal",
+    iconKey: "schedule",
+    colorArgb: 4281031502,
+    createdAtMillis: 1700000000000,
+    updatedAtMillis: 1700000001000,
+    createdAt: created,
+    updatedAt: created,
+  };
+}
+
+function validTagDoc(uid, syncUuid, profileSyncUuid, created = pastDate(10000)) {
+  return {
+    userId: uid,
+    syncUuid,
+    profileSyncUuid,
+    name: "Hydration",
+    colorArgb: 4281031502,
+    iconKey: "label",
+    updatedAtMillis: 1700000001000,
+    createdAt: created,
+    updatedAt: created,
+  };
+}
+
+function validRoutineDoc(
+  uid,
+  syncUuid,
+  profileSyncUuid,
+  created = pastDate(10000)
+) {
+  return {
+    userId: uid,
+    syncUuid,
+    profileSyncUuid,
+    name: "Drink Water",
+    notes: "250ml glass",
+    iconKey: "water_drop",
+    colorArgb: 4281031502,
+    ruleType: "AFTER_COMPLETION",
+    intervalMinutes: 120,
+    loopWindowStartMinutes: 420,
+    loopWindowEndMinutes: 1260,
+    dependencyDelayMinutes: 0,
+    reminderEnabled: true,
+    alertQuality: "ALARM",
+    reminderOffsetMinutes: 0,
+    customReminderText: "Time for water",
+    active: true,
+    tagSyncUuids: ["tag-uuid-1"],
+    createdAtMillis: 1700000000000,
+    updatedAtMillis: 1700000005000,
+    createdAt: created,
+    updatedAt: created,
+  };
+}
+
+function validEventLogDoc(
+  uid,
+  syncUuid,
+  profileSyncUuid,
+  routineSyncUuid,
+  created = pastDate(10000)
+) {
+  return {
+    userId: uid,
+    syncUuid,
+    profileSyncUuid,
+    routineSyncUuid,
+    routineNameSnapshot: "Drink Water",
+    routineIconSnapshot: "water_drop",
+    routineColorArgb: 4281031502,
+    loggedAtMillis: 1700000005000,
+    elapsedSincePreviousMillis: 7200000,
+    triggeredDownstreamNames: "",
+    tagSyncUuidsCsv: "tag-uuid-1",
+    note: "Felt refreshed",
+    updatedAtMillis: 1700000005000,
+    createdAt: created,
+    updatedAt: created,
+  };
+}
+
+function validTombstoneDoc(
+  uid,
+  syncUuid,
+  entityType = "ROUTINE",
+  created = pastDate(10000)
+) {
+  return {
+    userId: uid,
+    syncUuid,
+    entityType,
+    deletedAtMillis: 1700000010000,
+    createdAt: created,
+    updatedAt: created,
+  };
+}
+
+test("Unauthenticated user: denied all reads and writes across user collections", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceRoot = unauthDb.collection("users").doc(ALICE_UID);
+
+  await assertFails(aliceRoot.collection("profiles").get());
+  await assertFails(aliceRoot.collection("routines").get());
+  await assertFails(aliceRoot.collection("tags").get());
+  await assertFails(aliceRoot.collection("eventLogs").get());
+  await assertFails(aliceRoot.collection("tombstones").get());
+
+  await assertFails(
+    aliceRoot
+      .collection("profiles")
+      .doc("prof-1")
+      .set(validProfileDoc(ALICE_UID, "prof-1"))
+  );
+  await assertFails(
+    aliceRoot
+      .collection("routines")
+      .doc("rout-1")
+      .set(validRoutineDoc(ALICE_UID, "rout-1", "prof-1"))
+  );
+});
+
+test("Cross-user isolation: Bob cannot read, list, create, update, or delete Alice data", async () => {
+  const created = pastDate(15000);
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const aliceRoot = ctx.firestore().collection("users").doc(ALICE_UID);
+    await aliceRoot
+      .collection("profiles")
+      .doc("prof-alice")
+      .set(validProfileDoc(ALICE_UID, "prof-alice", created));
+    await aliceRoot
+      .collection("routines")
+      .doc("rout-alice")
+      .set(validRoutineDoc(ALICE_UID, "rout-alice", "prof-alice", created));
+  });
+
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const aliceFromBob = bobDb.collection("users").doc(ALICE_UID);
+
+  await assertFails(aliceFromBob.collection("profiles").get());
+  await assertFails(aliceFromBob.collection("routines").doc("rout-alice").get());
+  await assertFails(
+    aliceFromBob
+      .collection("routines")
+      .doc("rout-alice")
+      .update({ name: "Hijacked", updatedAt: pastDate(1000) })
+  );
+  await assertFails(
+    aliceFromBob.collection("routines").doc("rout-alice").delete()
+  );
+  await assertFails(
+    aliceFromBob
+      .collection("tags")
+      .doc("tag-bob")
+      .set(validTagDoc(BOB_UID, "tag-bob", "prof-alice"))
+  );
+});
+
+test("Authenticated owner: valid Kotlin create, partial update, list, and delete succeed across all collections", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const aliceRoot = aliceDb.collection("users").doc(ALICE_UID);
+  const created = pastDate(20000);
+
+  // Profiles create + partial update (mirrors GoogleCloudSyncAdapter)
+  await assertSucceeds(
+    aliceRoot
+      .collection("profiles")
+      .doc("prof-1")
+      .set(validProfileDoc(ALICE_UID, "prof-1", created))
+  );
+  await assertSucceeds(
+    aliceRoot.collection("profiles").doc("prof-1").update({
+      name: "Work",
+      iconKey: "work",
+      colorArgb: 4281031502,
+      updatedAtMillis: 1700000009000,
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Tags create + partial update
+  await assertSucceeds(
+    aliceRoot
+      .collection("tags")
+      .doc("tag-uuid-1")
+      .set(validTagDoc(ALICE_UID, "tag-uuid-1", "prof-1", created))
+  );
+  await assertSucceeds(
+    aliceRoot.collection("tags").doc("tag-uuid-1").update({
+      name: "Daily Hydration",
+      updatedAtMillis: 1700000009500,
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Routines create + partial update
+  await assertSucceeds(
+    aliceRoot
+      .collection("routines")
+      .doc("rout-1")
+      .set(validRoutineDoc(ALICE_UID, "rout-1", "prof-1", created))
+  );
+  await assertSucceeds(
+    aliceRoot.collection("routines").doc("rout-1").update({
+      active: false,
+      lastLoggedAtMillis: 1700000010000,
+      nextDueAtMillis: 1700007210000,
+      updatedAtMillis: 1700000010000,
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // EventLogs create + partial update
+  await assertSucceeds(
+    aliceRoot
+      .collection("eventLogs")
+      .doc("log-1")
+      .set(validEventLogDoc(ALICE_UID, "log-1", "prof-1", "rout-1", created))
+  );
+  await assertSucceeds(
+    aliceRoot.collection("eventLogs").doc("log-1").update({
+      note: "Updated completion time",
+      loggedAtMillis: 1700000003000,
+      updatedAtMillis: 1700000011000,
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Tombstones create + delete target routine
+  await assertSucceeds(
+    aliceRoot
+      .collection("tombstones")
+      .doc("rout-1")
+      .set(validTombstoneDoc(ALICE_UID, "rout-1", "ROUTINE", created))
+  );
+  await assertSucceeds(aliceRoot.collection("routines").doc("rout-1").delete());
+
+  // List queries succeed for empty and non-empty subcollections
+  await assertSucceeds(aliceRoot.collection("profiles").get());
+  await assertSucceeds(aliceRoot.collection("tags").get());
+  await assertSucceeds(aliceRoot.collection("routines").get());
+  await assertSucceeds(aliceRoot.collection("eventLogs").get());
+  await assertSucceeds(aliceRoot.collection("tombstones").get());
+});
+
+test("Validation guards: reject unexpected fields, immutable mutations, bad enums, future timestamps, and out-of-range numbers", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const aliceRoot = aliceDb.collection("users").doc(ALICE_UID);
+  const created = pastDate(20000);
+
+  // Reject extra @DocumentId 'id' field on create
+  await assertFails(
+    aliceRoot
+      .collection("profiles")
+      .doc("prof-bad-id")
+      .set({
+        id: "prof-bad-id",
+        ...validProfileDoc(ALICE_UID, "prof-bad-id", created),
+      })
+  );
+
+  // Reject 'isActive' instead of 'active' on routine
+  const badBoolRoutine = validRoutineDoc(ALICE_UID, "rout-bad-bool", "prof-1", created);
+  delete badBoolRoutine.active;
+  badBoolRoutine.isActive = true;
+  await assertFails(
+    aliceRoot.collection("routines").doc("rout-bad-bool").set(badBoolRoutine)
+  );
+
+  // Reject invalid enum
+  await assertFails(
+    aliceRoot
+      .collection("routines")
+      .doc("rout-bad-enum")
+      .set({
+        ...validRoutineDoc(ALICE_UID, "rout-bad-enum", "prof-1", created),
+        ruleType: "UNKNOWN_RULE",
+      })
+  );
+
+  // Reject invalid intervalMinutes (0)
+  await assertFails(
+    aliceRoot
+      .collection("routines")
+      .doc("rout-bad-int")
+      .set({
+        ...validRoutineDoc(ALICE_UID, "rout-bad-int", "prof-1", created),
+        intervalMinutes: 0,
+      })
+  );
+
+  // Reject future updatedAt timestamp
+  await assertFails(
+    aliceRoot
+      .collection("profiles")
+      .doc("prof-future")
+      .set(
+        validProfileDoc(
+          ALICE_UID,
+          "prof-future",
+          new Date(Date.now() + 60000)
+        )
+      )
+  );
+
+  // Create valid routine, then reject immutable createdAt mutation on update
+  await assertSucceeds(
+    aliceRoot
+      .collection("routines")
+      .doc("rout-immut")
+      .set(validRoutineDoc(ALICE_UID, "rout-immut", "prof-1", created))
+  );
+  await assertFails(
+    aliceRoot.collection("routines").doc("rout-immut").update({
+      createdAt: pastDate(1000),
+      updatedAt: pastDate(500),
+    })
+  );
+});
+
+function validProfileInviteDoc(ownerUid, code, profileSyncUuid, created = pastDate(10000)) {
+  return {
+    inviteCode: code,
+    profileSyncUuid,
+    profileName: "Baby Leo",
+    ownerUid,
+    ownerName: "Alice",
+    createdAt: created,
+    updatedAt: created,
+  };
+}
+
+function validSharedProfileDoc(
+  ownerUid,
+  syncUuid,
+  inviteCode = "H7K9-M2PQ",
+  memberUids = [ownerUid],
+  memberNames = { [ownerUid]: "Alice" },
+  created = pastDate(10000)
+) {
+  return {
+    syncUuid,
+    ownerUid,
+    inviteCode,
+    memberUids,
+    memberNames,
+    name: "Baby Leo",
+    iconKey: "favorite",
+    colorArgb: 4281031502,
+    createdAtMillis: 1700000000000,
+    updatedAtMillis: 1700000001000,
+    createdAt: created,
+    updatedAt: created,
+  };
+}
+
+function validSharedRoutineDoc(
+  updatedByUid,
+  syncUuid,
+  profileSyncUuid,
+  memberUids,
+  created = pastDate(10000)
+) {
+  return {
+    syncUuid,
+    profileSyncUuid,
+    updatedByUid,
+    memberUids,
+    name: "Bottle Feed",
+    notes: "120ml warm formula",
+    iconKey: "water_drop",
+    colorArgb: 4281031502,
+    ruleType: "AFTER_COMPLETION",
+    intervalMinutes: 180,
+    loopWindowStartMinutes: 420,
+    loopWindowEndMinutes: 1260,
+    dependencyDelayMinutes: 0,
+    reminderEnabled: true,
+    alertQuality: "STANDARD_NOTIFICATION",
+    reminderOffsetMinutes: 0,
+    customReminderText: "Time for bottle",
+    active: true,
+    tagSyncUuids: ["tag-shared-1"],
+    createdAtMillis: 1700000000000,
+    updatedAtMillis: 1700000005000,
+    createdAt: created,
+    updatedAt: created,
+  };
+}
+
+function validSharedEventLogDoc(
+  loggedByUid,
+  loggedByName,
+  syncUuid,
+  profileSyncUuid,
+  routineSyncUuid,
+  memberUids,
+  created = pastDate(10000)
+) {
+  return {
+    syncUuid,
+    profileSyncUuid,
+    memberUids,
+    routineSyncUuid,
+    routineNameSnapshot: "Bottle Feed",
+    routineIconSnapshot: "water_drop",
+    routineColorArgb: 4281031502,
+    loggedAtMillis: 1700000005000,
+    elapsedSincePreviousMillis: 10800000,
+    triggeredDownstreamNames: "",
+    tagSyncUuidsCsv: "tag-shared-1",
+    note: "Finished 120ml",
+    loggedByUid,
+    loggedByName,
+    updatedAtMillis: 1700000005000,
+    createdAt: created,
+    updatedAt: created,
+  };
+}
+
+test("Shared profiles & invites: unauthenticated denied and non-member isolation enforced", async () => {
+  const created = pastDate(20000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const assert = require("node:assert/strict");
+
+  await assertSucceeds(
+    aliceDb
+      .collection("sharedProfiles")
+      .doc("sp-leo")
+      .set(validSharedProfileDoc(ALICE_UID, "sp-leo", "H7K9-M2PQ", [ALICE_UID], { [ALICE_UID]: "Alice" }, created))
+  );
+  await assertSucceeds(
+    aliceDb
+      .collection("profileInvites")
+      .doc("H7K9-M2PQ")
+      .set(validProfileInviteDoc(ALICE_UID, "H7K9-M2PQ", "sp-leo", created))
+  );
+  await assertSucceeds(
+    aliceDb
+      .collection("sharedProfiles")
+      .doc("sp-leo")
+      .collection("routines")
+      .doc("rout-feed")
+      .set(validSharedRoutineDoc(ALICE_UID, "rout-feed", "sp-leo", [ALICE_UID], created))
+  );
+
+  // Unauthenticated cannot read invites or shared profiles
+  await assertFails(unauthDb.collection("profileInvites").doc("H7K9-M2PQ").get());
+  await assertFails(unauthDb.collection("sharedProfiles").doc("sp-leo").get());
+  await assertFails(unauthDb.collection("sharedProfiles").get());
+
+  // Signed-in non-member Bob: unfiltered list & direct get fail, filtered list returns 0 docs
+  await assertFails(bobDb.collection("sharedProfiles").get());
+  await assertFails(bobDb.collection("sharedProfiles").doc("sp-leo").get());
+  await assertFails(bobDb.collection("sharedProfiles").doc("sp-leo").collection("routines").get());
+  await assertFails(bobDb.collection("profileInvites").get());
+
+  const preJoinQuery = await assertSucceeds(
+    bobDb.collection("sharedProfiles").where("memberUids", "array-contains", BOB_UID).get()
+  );
+  assert.equal(preJoinQuery.size, 0);
+
+  // Signed-in Bob CAN look up the single invite code by ID, but cannot modify or delete Alice's invite
+  const inviteSnap = await assertSucceeds(bobDb.collection("profileInvites").doc("H7K9-M2PQ").get());
+  assert.equal(inviteSnap.data().profileSyncUuid, "sp-leo");
+  await assertFails(
+    bobDb.collection("profileInvites").doc("H7K9-M2PQ").update({
+      profileName: "Hijacked",
+      updatedAt: pastDate(500),
+    })
+  );
+  await assertFails(bobDb.collection("profileInvites").doc("H7K9-M2PQ").delete());
+});
+
+test("Shared profiles & invites: join via invite code, shared collaboration, author attribution, and leave flow", async () => {
+  const created = pastDate(20000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const assert = require("node:assert/strict");
+
+  await assertSucceeds(
+    aliceDb
+      .collection("sharedProfiles")
+      .doc("sp-leo")
+      .set(validSharedProfileDoc(ALICE_UID, "sp-leo", "H7K9-M2PQ", [ALICE_UID], { [ALICE_UID]: "Alice" }, created))
+  );
+  await assertSucceeds(
+    aliceDb
+      .collection("profileInvites")
+      .doc("H7K9-M2PQ")
+      .set(validProfileInviteDoc(ALICE_UID, "H7K9-M2PQ", "sp-leo", created))
+  );
+  await assertSucceeds(
+    aliceDb
+      .collection("sharedProfiles")
+      .doc("sp-leo")
+      .collection("routines")
+      .doc("rout-feed")
+      .set(validSharedRoutineDoc(ALICE_UID, "rout-feed", "sp-leo", [ALICE_UID], created))
+  );
+
+  // Bob spoofing a third UID or mutating inviteCode during join MUST fail
+  await assertFails(
+    bobDb.collection("sharedProfiles").doc("sp-leo").update({
+      memberUids: [ALICE_UID, BOB_UID, "charlie_999"],
+      memberNames: { [ALICE_UID]: "Alice", [BOB_UID]: "Bob" },
+      updatedAt: pastDate(500),
+    })
+  );
+  await assertFails(
+    bobDb.collection("sharedProfiles").doc("sp-leo").update({
+      inviteCode: "ZZZZ-9999",
+      memberUids: [ALICE_UID, BOB_UID],
+      memberNames: { [ALICE_UID]: "Alice", [BOB_UID]: "Bob" },
+      updatedAt: pastDate(500),
+    })
+  );
+
+  // Bob joins legitimately with invite code (Action 3)
+  await assertSucceeds(
+    bobDb.collection("sharedProfiles").doc("sp-leo").update({
+      memberUids: [ALICE_UID, BOB_UID],
+      memberNames: { [ALICE_UID]: "Alice", [BOB_UID]: "Bob" },
+      updatedAt: pastDate(500),
+    })
+  );
+
+  // Now Bob can query & read /sharedProfiles/sp-leo and list existing subcollections immediately
+  const bobSharedQuery = await assertSucceeds(
+    bobDb.collection("sharedProfiles").where("memberUids", "array-contains", BOB_UID).get()
+  );
+  assert.equal(bobSharedQuery.size, 1);
+  const bobRoutines = await assertSucceeds(
+    bobDb.collection("sharedProfiles").doc("sp-leo").collection("routines").get()
+  );
+  assert.equal(bobRoutines.size, 1);
+
+  // Bob cannot spoof Alice's UID when creating an event log
+  await assertFails(
+    bobDb
+      .collection("sharedProfiles")
+      .doc("sp-leo")
+      .collection("eventLogs")
+      .doc("log-spoof")
+      .set(
+        validSharedEventLogDoc(
+          ALICE_UID,
+          "Alice",
+          "log-spoof",
+          "sp-leo",
+          "rout-feed",
+          [ALICE_UID, BOB_UID],
+          created
+        )
+      )
+  );
+
+  // Bob creates a log attributed to himself
+  await assertSucceeds(
+    bobDb
+      .collection("sharedProfiles")
+      .doc("sp-leo")
+      .collection("eventLogs")
+      .doc("log-bob-1")
+      .set(
+        validSharedEventLogDoc(
+          BOB_UID,
+          "Bob",
+          "log-bob-1",
+          "sp-leo",
+          "rout-feed",
+          [ALICE_UID, BOB_UID],
+          created
+        )
+      )
+  );
+
+  // Alice can edit the note on Bob's log, preserving loggedByUid == BOB_UID
+  await assertSucceeds(
+    aliceDb
+      .collection("sharedProfiles")
+      .doc("sp-leo")
+      .collection("eventLogs")
+      .doc("log-bob-1")
+      .update({
+        note: "120ml + burped",
+        updatedAtMillis: 1700000010000,
+        updatedAt: pastDate(400),
+      })
+  );
+
+  // Alice CANNOT overwrite Bob's loggedByUid on Bob's log
+  await assertFails(
+    aliceDb
+      .collection("sharedProfiles")
+      .doc("sp-leo")
+      .collection("eventLogs")
+      .doc("log-bob-1")
+      .update({
+        loggedByUid: ALICE_UID,
+        updatedAtMillis: 1700000012000,
+        updatedAt: pastDate(300),
+      })
+  );
+
+  // Non-owner Bob cannot delete shared profile or rotate invite code
+  await assertFails(bobDb.collection("sharedProfiles").doc("sp-leo").delete());
+  await assertFails(
+    bobDb.collection("sharedProfiles").doc("sp-leo").update({
+      inviteCode: "AAAA-2222",
+      updatedAtMillis: 1700000015000,
+      updatedAt: pastDate(200),
+    })
+  );
+
+  // Non-owner Bob can leave via Action 4
+  await assertSucceeds(
+    bobDb.collection("sharedProfiles").doc("sp-leo").update({
+      memberUids: [ALICE_UID],
+      memberNames: { [ALICE_UID]: "Alice" },
+      updatedAt: pastDate(100),
+    })
+  );
+
+  // After leaving, Bob loses access again
+  await assertFails(bobDb.collection("sharedProfiles").doc("sp-leo").get());
+  await assertFails(
+    bobDb.collection("sharedProfiles").doc("sp-leo").collection("routines").get()
+  );
+
+  // Owner Alice cannot mutate immutable invite fields, and owner CAN delete profile + invite
+  await assertFails(
+    aliceDb.collection("profileInvites").doc("H7K9-M2PQ").update({
+      profileSyncUuid: "sp-other",
+      updatedAt: pastDate(50),
+    })
+  );
+  await assertSucceeds(aliceDb.collection("profileInvites").doc("H7K9-M2PQ").delete());
+  await assertSucceeds(aliceDb.collection("sharedProfiles").doc("sp-leo").delete());
+});
+

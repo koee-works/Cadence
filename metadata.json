@@ -1,0 +1,6 @@
+{
+  "name": "Cadence",
+  "description": "Flexible routine time tracker with dynamic interval rules, dependent activity chains, tags, custom reminders, and daily summary logs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
