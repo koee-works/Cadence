@@ -1,4 +1,9 @@
 *.iml
+.DS_Store
+DerivedData/
+.build/
+**/xcuserdata/
+*.xcuserstate
 .gradle
 .kotlin
 /local.properties
