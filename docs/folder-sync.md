@@ -1,7 +1,8 @@
 # Folder sync: per-device format and adapters
 
-Status: proposal. The conflict resolver it builds on (`SyncConflictResolver` on web,
-Android and iOS) is implemented; everything else here is planned.
+Status: in progress. Done: the conflict resolver (`SyncConflictResolver`, web, Android
+and iOS) and the web sync engine (`web/src/sync/folderSyncEngine.ts`). Planned: the
+Android and iOS engine ports, the folder adapters, and the UI.
 
 ## Goal
 
@@ -64,6 +65,19 @@ Each platform runs the same steps on top of a small storage interface (below):
 (debounced, about 30 s), and on a timer while open. In the background: WorkManager on
 Android (15-minute minimum) and best-effort `BGAppRefreshTask` on iOS. The web app runs
 only while open.
+
+## Engine state
+
+Each device keeps a small state object per folder (`FolderSyncState`):
+
+- `deviceId`: lowercase UUID; the device's file is `devices/<deviceId>.json`.
+- `recentWriteHashes`: hashes of the last 8 files this device wrote. If our file holds
+  content that matches none of them (and no conflicted copy of ours does either), another
+  install is using our ID.
+- `lastContentFingerprint`: hash of the last write without `exportedAtMillis`, so an
+  unchanged device doesn't rewrite its file.
+- `mergedFiles`: modified time, size and export time of each other device's file. Unchanged
+  files aren't read again, and the export time drives "Old devices".
 
 ## Edge cases
 
@@ -146,14 +160,17 @@ WebDAV could later move from one shared `cadence-sync.json` to this per-device f
   folder access (tree URI, bookmark, or IndexedDB handle) and `folderLastWrittenHash`.
 - **Sync status:** last sync time, the number of devices seen, and any skipped files with
   their reasons ("still syncing", "update Cadence").
-- **First run:** picking an empty folder creates the layout. A folder that holds an old
-  `cadence-sync.json` (for example from WebDAV) offers to import it once.
+- **First run:** picking an empty folder creates the layout. The engine refuses a
+  folder with unrelated files, so people don't scatter Cadence files through an existing
+  folder. A folder that holds an old `cadence-sync.json` (for example from WebDAV) should be
+  offered as a one-time import before the user picks an empty folder.
 
 ## Build order
 
 1. ~~Conflict resolver on web, Android and iOS~~ (done, with tests on web and Android).
 2. A folder sync engine on each platform, built against `SyncFolder`, with in-memory fake tests:
    two devices, conflicted copies, partial files, duplicate IDs, and newer-schema files.
+   Web: done (`folderSyncEngine.ts`, 11 tests). Android and iOS: next.
 3. Android adapter and UI.
 4. iOS adapter and UI, plus an iOS unit-test target so the Swift resolver and engine have tests.
 5. Web adapter and UI (Chromium only).
