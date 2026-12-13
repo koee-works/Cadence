@@ -42,4 +42,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Create a throwaway debug keystore
+        # debug.keystore is git-ignored (AI Studio provides it); the debugConfig signing config expects it.
+        run: |
+          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
