@@ -27,196 +27,9 @@ struct ProfileManagerSheet: View {
         let palette = CadencePalette(colorScheme: colorScheme)
         NavigationStack {
             List {
-                // Join by Invite Code section
-                Section {
-                    Button {
-                        withAnimation { showJoinForm.toggle() }
-                    } label: {
-                        Label("Join Shared Profile with Code", systemImage: "person.badge.plus")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(palette.primary)
-                    }
-
-                    if showJoinForm {
-                        VStack(alignment: .leading, spacing: 8) {
-                            TextField("Invite code (e.g. H7K9-M2PQ)", text: $joinCodeInput)
-                                .textInputAutocapitalization(.characters)
-                                .autocorrectionDisabled()
-                                .font(.system(.body, design: .monospaced))
-
-                            if let joinFeedback {
-                                Text(joinFeedback)
-                                    .font(.caption)
-                                    .foregroundStyle(.red)
-                            }
-
-                            Button {
-                                joinBusy = true
-                                joinFeedback = nil
-                                Task {
-                                    let res = await coordinator.joinSharedProfile(code: joinCodeInput)
-                                    joinBusy = false
-                                    switch res {
-                                    case .success:
-                                        joinCodeInput = ""
-                                        showJoinForm = false
-                                    case .failure(let err):
-                                        joinFeedback = err.localizedDescription
-                                    }
-                                }
-                            } label: {
-                                if joinBusy {
-                                    ProgressView().frame(maxWidth: .infinity)
-                                } else {
-                                    Text("Join Profile")
-                                        .font(.subheadline.weight(.semibold))
-                                        .frame(maxWidth: .infinity)
-                                }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(joinBusy || joinCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-                        .padding(.vertical, 4)
-                    }
-                } header: {
-                    Text("Collaborate (Parenting / Family)")
-                }
-
-                // Existing Profiles
-                Section("Your Profiles") {
-                    ForEach(store.profiles) { profile in
-                        let isActive = profile.syncUuid == store.activeProfileSyncUuid
-                        HStack(spacing: 12) {
-                            RoutineIconCircle(iconKey: profile.iconKey, colorArgb: profile.colorArgb, size: 38)
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 6) {
-                                    Text(profile.name).font(.headline)
-                                    if isActive {
-                                        Text("Active")
-                                            .font(.caption2.weight(.bold))
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(palette.primaryContainer, in: Capsule())
-                                            .foregroundStyle(palette.onPrimaryContainer)
-                                    }
-                                }
-                                if profile.isShared {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "person.2.fill").font(.caption2)
-                                        Text("Shared • \(max(1, profile.memberUidsList.count)) member\(profile.memberUidsList.count == 1 ? "" : "s")")
-                                    }
-                                    .font(.caption)
-                                    .foregroundStyle(palette.primary)
-                                } else {
-                                    Text("Private profile")
-                                        .font(.caption)
-                                        .foregroundStyle(palette.onSurfaceVariant)
-                                }
-                            }
-
-                            Spacer()
-
-                            Button {
-                                shareError = nil
-                                if profile.isShared {
-                                    sharingTarget = profile
-                                } else {
-                                    shareBusy = true
-                                    sharingTarget = profile
-                                    Task {
-                                        let res = await coordinator.enableProfileSharing(profileSyncUuid: profile.syncUuid)
-                                        shareBusy = false
-                                        if case .failure(let err) = res {
-                                            shareError = err.localizedDescription
-                                        }
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: profile.isShared ? "person.2.circle.fill" : "square.and.arrow.up")
-                                    .font(.title3)
-                                    .foregroundStyle(palette.primary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(profile.isShared ? "Manage sharing" : "Share profile")
-
-                            if profile.isShared && profile.ownerUid != coordinator.signedInUser?.uid {
-                                Button(role: .destructive) {
-                                    leaveTarget = profile
-                                } label: {
-                                    Image(systemName: "rectangle.portrait.and.arrow.right")
-                                        .font(.body)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Leave shared profile")
-                            }
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            store.selectProfile(profile.syncUuid)
-                            dismiss()
-                        }
-                        .swipeActions(edge: .trailing) {
-                            if store.profiles.count > 1 && (!profile.isShared || profile.ownerUid == coordinator.signedInUser?.uid) {
-                                Button("Delete", role: .destructive) {
-                                    store.deleteProfile(profile.syncUuid)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Create New Profile
-                Section {
-                    if showCreateForm {
-                        TextField("Profile name (e.g. Baby Leo)", text: $newName)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(CadenceTagPalette.swatches) { sw in
-                                    Button { newSwatchIdx = sw.index } label: {
-                                        Circle()
-                                            .fill(sw.color)
-                                            .frame(width: 26, height: 26)
-                                            .overlay(Circle().stroke(Color.primary, lineWidth: newSwatchIdx == sw.index ? 2.5 : 0))
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(RoutineIcons.allChoices.prefix(12)) { ch in
-                                    Button { newIcon = ch.key } label: {
-                                        Image(systemName: ch.sfSymbol)
-                                            .frame(width: 32, height: 32)
-                                            .background(newIcon == ch.key ? palette.primaryContainer : palette.sectionSurface, in: Circle())
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                        HStack {
-                            Button("Cancel") { showCreateForm = false }
-                            Spacer()
-                            Button("Create") {
-                                store.createProfile(
-                                    name: newName,
-                                    iconKey: newIcon,
-                                    colorArgb: CadenceTagPalette.colorArgb(at: newSwatchIdx)
-                                )
-                                newName = ""
-                                showCreateForm = false
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-                    } else {
-                        Button {
-                            showCreateForm = true
-                        } label: {
-                            Label("New Profile", systemImage: "plus.circle.fill")
-                        }
-                    }
-                }
+                joinSection(palette: palette)
+                profilesSection(palette: palette)
+                createSection(palette: palette)
             }
             .navigationTitle("Profiles")
             .navigationBarTitleDisplayMode(.inline)
@@ -263,6 +76,209 @@ struct ProfileManagerSheet: View {
                 }
             } message: {
                 Text("This removes \(leaveTarget?.name ?? "this profile") from your iPhone. The owner's data stays intact.")
+            }
+        }
+    }
+
+    // The sections are separate functions so the Swift type checker can handle `body`.
+
+    @ViewBuilder
+    private func joinSection(palette: CadencePalette) -> some View {
+        Section {
+            Button {
+                withAnimation { showJoinForm.toggle() }
+            } label: {
+                Label("Join Shared Profile with Code", systemImage: "person.badge.plus")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.primary)
+            }
+
+            if showJoinForm {
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField("Invite code (e.g. H7K9-M2PQ)", text: $joinCodeInput)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .font(.system(.body, design: .monospaced))
+
+                    if let joinFeedback {
+                        Text(joinFeedback)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+
+                    Button {
+                        joinBusy = true
+                        joinFeedback = nil
+                        Task {
+                            let res = await coordinator.joinSharedProfile(code: joinCodeInput)
+                            joinBusy = false
+                            switch res {
+                            case .success:
+                                joinCodeInput = ""
+                                showJoinForm = false
+                            case .failure(let err):
+                                joinFeedback = err.localizedDescription
+                            }
+                        }
+                    } label: {
+                        if joinBusy {
+                            ProgressView().frame(maxWidth: .infinity)
+                        } else {
+                            Text("Join Profile")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(joinBusy || joinCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding(.vertical, 4)
+            }
+        } header: {
+            Text("Collaborate (Parenting / Family)")
+        }
+    }
+
+    private func profilesSection(palette: CadencePalette) -> some View {
+        Section("Your Profiles") {
+            ForEach(store.profiles) { profile in
+                profileRow(profile, palette: palette)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func profileRow(_ profile: ProfileModel, palette: CadencePalette) -> some View {
+        let isActive = profile.syncUuid == store.activeProfileSyncUuid
+        HStack(spacing: 12) {
+            RoutineIconCircle(iconKey: profile.iconKey, colorArgb: profile.colorArgb, size: 38)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(profile.name).font(.headline)
+                    if isActive {
+                        Text("Active")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(palette.primaryContainer, in: Capsule())
+                            .foregroundStyle(palette.onPrimaryContainer)
+                    }
+                }
+                if profile.isShared {
+                    HStack(spacing: 4) {
+                        Image(systemName: "person.2.fill").font(.caption2)
+                        Text("Shared • \(max(1, profile.memberUidsList.count)) member\(profile.memberUidsList.count == 1 ? "" : "s")")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(palette.primary)
+                } else {
+                    Text("Private profile")
+                        .font(.caption)
+                        .foregroundStyle(palette.onSurfaceVariant)
+                }
+            }
+
+            Spacer()
+
+            Button {
+                shareError = nil
+                if profile.isShared {
+                    sharingTarget = profile
+                } else {
+                    shareBusy = true
+                    sharingTarget = profile
+                    Task {
+                        let res = await coordinator.enableProfileSharing(profileSyncUuid: profile.syncUuid)
+                        shareBusy = false
+                        if case .failure(let err) = res {
+                            shareError = err.localizedDescription
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: profile.isShared ? "person.2.circle.fill" : "square.and.arrow.up")
+                    .font(.title3)
+                    .foregroundStyle(palette.primary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(profile.isShared ? "Manage sharing" : "Share profile")
+
+            if profile.isShared && profile.ownerUid != coordinator.signedInUser?.uid {
+                Button(role: .destructive) {
+                    leaveTarget = profile
+                } label: {
+                    Image(systemName: "rectangle.portrait.and.arrow.right")
+                        .font(.body)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Leave shared profile")
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            store.selectProfile(profile.syncUuid)
+            dismiss()
+        }
+        .swipeActions(edge: .trailing) {
+            if store.profiles.count > 1 && (!profile.isShared || profile.ownerUid == coordinator.signedInUser?.uid) {
+                Button("Delete", role: .destructive) {
+                    store.deleteProfile(profile.syncUuid)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func createSection(palette: CadencePalette) -> some View {
+        Section {
+            if showCreateForm {
+                TextField("Profile name (e.g. Baby Leo)", text: $newName)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(CadenceTagPalette.swatches) { sw in
+                            Button { newSwatchIdx = sw.index } label: {
+                                Circle()
+                                    .fill(sw.color)
+                                    .frame(width: 26, height: 26)
+                                    .overlay(Circle().stroke(Color.primary, lineWidth: newSwatchIdx == sw.index ? 2.5 : 0))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(RoutineIcons.allChoices.prefix(12)) { ch in
+                            Button { newIcon = ch.key } label: {
+                                Image(systemName: ch.sfSymbol)
+                                    .frame(width: 32, height: 32)
+                                    .background(newIcon == ch.key ? palette.primaryContainer : palette.sectionSurface, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                HStack {
+                    Button("Cancel") { showCreateForm = false }
+                    Spacer()
+                    Button("Create") {
+                        store.createProfile(
+                            name: newName,
+                            iconKey: newIcon,
+                            colorArgb: CadenceTagPalette.colorArgb(at: newSwatchIdx)
+                        )
+                        newName = ""
+                        showCreateForm = false
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            } else {
+                Button {
+                    showCreateForm = true
+                } label: {
+                    Label("New Profile", systemImage: "plus.circle.fill")
+                }
             }
         }
     }
