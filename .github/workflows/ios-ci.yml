@@ -1,0 +1,36 @@
+name: iOS CI
+
+# Compiles the iPhone app (no signing) when iOS sources change, so Swift errors are
+# caught before a release. macOS runners are slow, so this only runs for ios/ changes.
+
+on:
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios-ci.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build for iOS Simulator
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 15.4
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+      - name: Build
+        run: |
+          xcodebuild build \
+            -project ios/Cadence/Cadence.xcodeproj \
+            -scheme Cadence \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            | tail -n 80
+          exit "${PIPESTATUS[0]}"
