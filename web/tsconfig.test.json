@@ -1,7 +1,10 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
     "module": "CommonJS",
     "moduleResolution": "node",
     "esModuleInterop": true,
@@ -20,6 +23,8 @@
     "src/sync/backupJsonCodec.ts",
     "src/sync/syncSnapshotStore.ts",
     "src/sync/calDavSyncAdapter.ts",
-    "src/utils/colorCodec.ts"
+    "src/utils/colorCodec.ts",
+    "tests/syncConflictResolver.test.ts",
+    "src/sync/syncConflictResolver.ts"
   ]
 }

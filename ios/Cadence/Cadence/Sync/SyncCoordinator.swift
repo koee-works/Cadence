@@ -25,10 +25,13 @@ final class SyncCoordinator {
         store: CadenceStore,
         settings: SettingsStore,
         snapshotStore: SyncSnapshotStore,
-        googleAdapter: GoogleCloudSyncAdapter = GoogleCloudSyncAdapter(),
+        // Default arguments are evaluated outside the main actor, so the main-actor
+        // GoogleCloudSyncAdapter is created in the body instead.
+        googleAdapter injectedGoogleAdapter: GoogleCloudSyncAdapter? = nil,
         webDavAdapter: WebDavSyncAdapter = WebDavSyncAdapter(),
         calDavAdapter: CalDavSyncAdapter = CalDavSyncAdapter()
     ) {
+        let googleAdapter = injectedGoogleAdapter ?? GoogleCloudSyncAdapter()
         self.store = store
         self.settings = settings
         self.snapshotStore = snapshotStore

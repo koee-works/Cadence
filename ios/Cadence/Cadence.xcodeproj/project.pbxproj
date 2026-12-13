@@ -19,6 +19,7 @@
 		AA0100102C00000100000001 /* BackupJsonCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100102C00000100000001 /* BackupJsonCodec.swift */; };
 		AA0100112C00000100000001 /* SyncSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100112C00000100000001 /* SyncSnapshotStore.swift */; };
 		AA0100122C00000100000001 /* WebDavSyncAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100122C00000100000001 /* WebDavSyncAdapter.swift */; };
+		AA0100272C00000100000001 /* SyncConflictResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100272C00000100000001 /* SyncConflictResolver.swift */; };
 		AA0100132C00000100000001 /* CalDavSyncAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100132C00000100000001 /* CalDavSyncAdapter.swift */; };
 		AA0100142C00000100000001 /* GoogleCloudSyncAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100142C00000100000001 /* GoogleCloudSyncAdapter.swift */; };
 		AA0100152C00000100000001 /* SyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100152C00000100000001 /* SyncCoordinator.swift */; };
@@ -54,6 +55,7 @@
 		BB0100102C00000100000001 /* BackupJsonCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupJsonCodec.swift; sourceTree = "<group>"; };
 		BB0100112C00000100000001 /* SyncSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncSnapshotStore.swift; sourceTree = "<group>"; };
 		BB0100122C00000100000001 /* WebDavSyncAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDavSyncAdapter.swift; sourceTree = "<group>"; };
+		BB0100272C00000100000001 /* SyncConflictResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncConflictResolver.swift; sourceTree = "<group>"; };
 		BB0100132C00000100000001 /* CalDavSyncAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalDavSyncAdapter.swift; sourceTree = "<group>"; };
 		BB0100142C00000100000001 /* GoogleCloudSyncAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleCloudSyncAdapter.swift; sourceTree = "<group>"; };
 		BB0100152C00000100000001 /* SyncCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncCoordinator.swift; sourceTree = "<group>"; };
@@ -177,6 +179,7 @@
 				BB0100102C00000100000001 /* BackupJsonCodec.swift */,
 				BB0100112C00000100000001 /* SyncSnapshotStore.swift */,
 				BB0100122C00000100000001 /* WebDavSyncAdapter.swift */,
+				BB0100272C00000100000001 /* SyncConflictResolver.swift */,
 				BB0100132C00000100000001 /* CalDavSyncAdapter.swift */,
 				BB0100142C00000100000001 /* GoogleCloudSyncAdapter.swift */,
 				BB0100152C00000100000001 /* SyncCoordinator.swift */,
@@ -301,6 +304,7 @@
 				AA0100102C00000100000001 /* BackupJsonCodec.swift in Sources */,
 				AA0100112C00000100000001 /* SyncSnapshotStore.swift in Sources */,
 				AA0100122C00000100000001 /* WebDavSyncAdapter.swift in Sources */,
+				AA0100272C00000100000001 /* SyncConflictResolver.swift in Sources */,
 				AA0100132C00000100000001 /* CalDavSyncAdapter.swift in Sources */,
 				AA0100142C00000100000001 /* GoogleCloudSyncAdapter.swift in Sources */,
 				AA0100152C00000100000001 /* SyncCoordinator.swift in Sources */,
@@ -322,7 +326,7 @@
 
 /* Begin XCBuildConfiguration section */
 		CF0100012C00000100000001 /* Debug */ = {
-			isa = PBXBuildConfiguration;
+			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -341,7 +345,7 @@
 			name = Debug;
 		};
 		CF0100022C00000100000001 /* Release */ = {
-			isa = PBXBuildConfiguration;
+			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -358,7 +362,7 @@
 			name = Release;
 		};
 		CF0100042C00000100000001 /* Debug */ = {
-			isa = PBXBuildConfiguration;
+			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -378,7 +382,7 @@
 			name = Debug;
 		};
 		CF0100052C00000100000001 /* Release */ = {
-			isa = PBXBuildConfiguration;
+			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -401,7 +405,7 @@
 
 /* Begin XCConfigurationList section */
 		CF0100002C00000100000001 /* Build configuration list for PBXProject "Cadence" */ = {
-			isa = PBXConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				CF0100012C00000100000001 /* Debug */,
 				CF0100022C00000100000001 /* Release */,
@@ -410,7 +414,7 @@
 			defaultConfigurationName = Release;
 		};
 		CF0100032C00000100000001 /* Build configuration list for PBXNativeTarget "Cadence" */ = {
-			isa = PBXConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				CF0100042C00000100000001 /* Debug */,
 				CF0100052C00000100000001 /* Release */,
