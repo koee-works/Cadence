@@ -283,6 +283,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Add google-services.json (optional, enables Google sign-in)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "google-services.json added"
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON is not set; this build ships without Google sign-in."
+          fi
+
       - name: Decode upload keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

@@ -114,6 +114,16 @@ internal fun safeFirebaseAuthStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 
 object GoogleAuthHelper {
 
+    /**
+     * The OAuth web client ID generated from google-services.json. Looked up at runtime so the app
+     * still builds without that file (CI, forks); Google sign-in then reports it as unconfigured.
+     */
+    @android.annotation.SuppressLint("DiscouragedApi")
+    private fun webClientId(context: Context): String? {
+        val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        return if (id == 0) null else context.getString(id).takeIf { it.isNotBlank() }
+    }
+
     fun attemptAutoSignIn(
         context: Context,
         credentialManager: CredentialManager,
@@ -126,9 +136,7 @@ object GoogleAuthHelper {
             onAuthSuccess()
             return
         }
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
+        val clientId = webClientId(context) ?: run {
             onUnauthenticated()
             return
         }
@@ -164,9 +172,7 @@ object GoogleAuthHelper {
         scope: CoroutineScope,
         onAuthCancelled: () -> Unit = {},
     ) {
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
+        val clientId = webClientId(context) ?: run {
             onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
             return
         }

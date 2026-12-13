@@ -82,6 +82,9 @@ Each platform is skipped until all of its secrets are set. Nothing else needs ch
 - `ANDROID_KEYSTORE_BASE64`: the upload keystore, base64-encoded (`base64 -w0 my-upload-key.jks`). Its key alias must be `upload`.
 - `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`
 
+**Google sign-in in Android builds** (optional):
+- `GOOGLE_SERVICES_JSON`: the contents of `google-services.json` from Firebase Console → Project settings → Your apps → Android app. Without it, the Android release works but Google Cloud Sync reports that sign-in isn't configured.
+
 **Google Play** (needs the Android secrets plus):
 - `PLAY_SERVICE_ACCOUNT_JSON`: a Play Console service account JSON key with release permission for `com.aistudio.cadence.mvrktq`
 
