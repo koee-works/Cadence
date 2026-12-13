@@ -23,3 +23,5 @@ local.properties
 debug.keystore
 .android-preview/
 *-debug.log
+web/node_modules/
+web/dist/
