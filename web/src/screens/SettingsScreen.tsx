@@ -380,6 +380,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
         onExportBackupDownload={actions.exportBackupDownload}
         onLoadBackupFile={(file) => void actions.loadBackupPreviewFile(file)}
         onBanner={actions.showBanner}
+        folderAccess={uiState.folderAccess}
+        onChooseSyncFolder={() => void actions.chooseSyncFolder()}
+        onReconnectSyncFolder={() => void actions.reconnectSyncFolder()}
       />
 
       {uiState.backupPreview && (

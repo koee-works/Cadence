@@ -49,7 +49,7 @@ Cadence is local-first. Pick one way to sync, or none:
 | Google Cloud | All | Syncs through Firebase with Google sign-in, and lets you share a profile with others. |
 | WebDAV / Nextcloud | All | Syncs one snapshot file on your own server. |
 | CalDAV | All | Publishes due routines as tasks in a CalDAV calendar. |
-| Synced folder | Android | Syncs through any folder another app keeps in sync (Syncthing, Nextcloud, FolderSync, ...). Each device writes its own file, so sync clients rarely create conflicts, and Cadence merges any conflicted copies they make. See [the design](docs/folder-sync.md). |
+| Synced folder | Android, web (Chrome and Edge on a computer) | Syncs through any folder another app keeps in sync (Dropbox, OneDrive, iCloud Drive, Syncthing, Nextcloud, ...). Each device writes its own file, so sync clients rarely create conflicts, and Cadence merges any conflicted copies they make. See [the design](docs/folder-sync.md). |
 
 Whatever you choose, the latest edit wins when two devices change the same thing, and
 deletions spread to every device.

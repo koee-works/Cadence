@@ -3,6 +3,7 @@ import {
   Calendar,
   Cloud,
   Download,
+  FolderSync,
   HardDrive,
   KeyRound,
   LogOut,
@@ -26,6 +27,7 @@ import {
   SyncOperationState,
 } from '../sync/syncTypes';
 import { formatDateTimeShort } from '../utils/timeFormatters';
+import type { FolderAccess } from '../store/useCadenceStore';
 
 export const BackupRestorePreviewModal: React.FC<{
   preview: BackupPreview;
@@ -312,6 +314,9 @@ export const SyncAndBackupCard: React.FC<{
   onExportBackupDownload: () => void;
   onLoadBackupFile: (file: File) => void;
   onBanner: (msg: string) => void;
+  folderAccess?: FolderAccess;
+  onChooseSyncFolder?: () => void;
+  onReconnectSyncFolder?: () => void;
 }> = ({
   settings,
   syncOperationState,
@@ -329,6 +334,9 @@ export const SyncAndBackupCard: React.FC<{
   onExportBackupDownload,
   onLoadBackupFile,
   onBanner,
+  folderAccess = 'unsupported',
+  onChooseSyncFolder = () => undefined,
+  onReconnectSyncFolder = () => undefined,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [davModalProvider, setDavModalProvider] = useState<'WEBDAV' | 'CALDAV' | null>(null);
@@ -343,6 +351,7 @@ export const SyncAndBackupCard: React.FC<{
     { key: 'GOOGLE_CLOUD', icon: <Cloud size={18} /> },
     { key: 'WEBDAV', icon: <Server size={18} /> },
     { key: 'CALDAV', icon: <Calendar size={18} /> },
+    { key: 'FOLDER', icon: <FolderSync size={18} /> },
   ];
 
   const isSyncing = syncOperationState.kind === 'syncing';
@@ -376,11 +385,19 @@ export const SyncAndBackupCard: React.FC<{
         {providers.map(({ key, icon }) => {
           const selected = settings.syncProvider === key;
           const meta = SYNC_PROVIDER_META[key];
+          const unavailable = key === 'FOLDER' && folderAccess === 'unsupported';
+          const subtitle = unavailable ? 'Needs Chrome or Edge on a computer' : meta.subtitle;
           return (
             <button
               key={key}
               type="button"
-              onClick={() => onSelectProvider(key)}
+              disabled={unavailable}
+              aria-disabled={unavailable}
+              onClick={() => {
+                // The folder picker must open straight from this click.
+                if (key === 'FOLDER' && folderAccess === 'none') onChooseSyncFolder();
+                else onSelectProvider(key);
+              }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -391,12 +408,14 @@ export const SyncAndBackupCard: React.FC<{
                 background: selected ? 'var(--primary-container)' : 'var(--surface-low)',
                 color: selected ? 'var(--on-primary-container)' : 'var(--on-surface)',
                 textAlign: 'left',
+                opacity: unavailable ? 0.55 : 1,
+                cursor: unavailable ? 'not-allowed' : undefined,
               }}
             >
               <span style={{ flexShrink: 0 }}>{icon}</span>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 700, fontSize: 14 }}>{meta.label}</div>
-                <div style={{ fontSize: 12, opacity: 0.85 }}>{meta.subtitle}</div>
+                <div style={{ fontSize: 12, opacity: 0.85 }}>{subtitle}</div>
               </div>
               {selected && <span className="count-badge">Active</span>}
             </button>
@@ -519,6 +538,39 @@ export const SyncAndBackupCard: React.FC<{
           >
             Configure Server
           </button>
+        </div>
+      )}
+
+      {settings.syncProvider === 'FOLDER' && (
+        <div className="surface-low col-gap-8" style={{ padding: 12 }}>
+          <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>Sync Folder</div>
+              <div className="muted-text" style={{ fontSize: 12 }}>
+                {folderAccess === 'none'
+                  ? 'No folder chosen yet'
+                  : folderAccess === 'needs-permission'
+                    ? `Cadence needs permission to open “${settings.syncFolderName || 'your folder'}” again`
+                    : settings.syncFolderName || 'Chosen folder'}
+              </div>
+            </div>
+            <div className="row-gap-8" style={{ display: 'flex', gap: 8 }}>
+              {folderAccess === 'needs-permission' && (
+                <button type="button" className="btn btn-sm btn-tonal" onClick={onReconnectSyncFolder}>
+                  Allow Access
+                </button>
+              )}
+              <button type="button" className="btn btn-sm btn-outlined" onClick={onChooseSyncFolder}>
+                {folderAccess === 'none' ? 'Choose Folder' : 'Change Folder'}
+              </button>
+            </div>
+          </div>
+          <div className="muted-text" style={{ fontSize: 12 }}>
+            Pick an empty folder inside Dropbox, OneDrive, iCloud Drive, Google Drive, or any folder
+            another app keeps in sync, and choose the same folder on your other devices. Each device
+            writes its own file, and Cadence merges them. The browser may ask for permission again on
+            later visits.
+          </div>
         </div>
       )}
 

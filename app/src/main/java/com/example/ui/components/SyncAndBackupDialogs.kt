@@ -378,7 +378,7 @@ fun SyncAndBackupCard(
                             ) {
                                 Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (settings.syncFolderUri.isBlank()) "Choose" else "Change")
+                                Text(if (settings.syncFolderUri.isBlank()) "Choose Folder" else "Change Folder")
                             }
                         }
                         Text(

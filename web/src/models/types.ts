@@ -1,3 +1,4 @@
+import type { FolderSyncState } from '../sync/folderSyncEngine';
 export type ThemePreference = 'SYSTEM' | 'LIGHT' | 'DARK';
 
 export type ScheduleRuleType =
@@ -20,7 +21,7 @@ export type FocusPackKey =
   | 'HOME_PETS'
   | 'MEDS_WELLNESS';
 
-export type SyncProvider = 'LOCAL' | 'GOOGLE_CLOUD' | 'WEBDAV' | 'CALDAV';
+export type SyncProvider = 'LOCAL' | 'GOOGLE_CLOUD' | 'WEBDAV' | 'CALDAV' | 'FOLDER';
 
 export type RestoreMode = 'MERGE_LATEST_WINS' | 'REPLACE_ALL';
 
@@ -142,6 +143,10 @@ export interface UserSettings {
   calDavCollectionUrl: string;
   davAllowInsecureHttp: boolean;
   davLastEtag: string | null;
+  /** Name of the folder picked for folder sync (its handle lives in IndexedDB). */
+  syncFolderName: string;
+  /** Folder sync engine state for this device and folder. */
+  folderSyncState: FolderSyncState | null;
 }
 
 export interface RoutineItemUi {
@@ -245,5 +250,7 @@ export function defaultUserSettings(): UserSettings {
     calDavCollectionUrl: '',
     davAllowInsecureHttp: false,
     davLastEtag: null,
+    syncFolderName: '',
+    folderSyncState: null,
   };
 }

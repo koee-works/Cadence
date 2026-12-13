@@ -1,9 +1,9 @@
 # Folder sync: per-device format and adapters
 
 Status: in progress. Done: the conflict resolver (web, Android, iOS), the sync engine on
-web and Android, and folder sync on Android end to end (`FolderSyncEngine.kt`,
-`DocumentTreeSyncFolder.kt`, the "Synced Folder" option in settings). Planned: the iOS
-engine and adapter, and the web adapter and UI.
+web and Android, and folder sync end to end on Android (`DocumentTreeSyncFolder.kt`) and
+on the web in Chrome and Edge (`fileSystemSyncFolder.ts`). Planned: the iOS engine,
+adapter and UI.
 
 ## Goal
 
@@ -175,7 +175,10 @@ WebDAV could later move from one shared `cadence-sync.json` to this per-device f
 3. ~~Android adapter and UI~~ (done). Android syncs on launch, when the app returns to the
    foreground, and shortly after local edits. There's no background schedule yet.
 4. iOS adapter and UI, plus an iOS unit-test target so the Swift resolver and engine have tests.
-5. Web adapter and UI (Chromium only).
+5. ~~Web adapter and UI (Chromium only)~~ (done). The handle is kept in IndexedDB
+   (`syncFolderHandleStore.ts`). The web app syncs when the tab regains focus, every
+   minute while visible, and shortly after edits. When the browser drops permission, the
+   settings panel shows an **Allow Access** button.
 6. Optional: move WebDAV to the per-device format via a WebDAV `SyncFolder`.
 
 ## Open questions
