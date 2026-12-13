@@ -28,6 +28,7 @@ on:
 permissions:
   contents: write # create the GitHub Release
   pages: write # deploy the web app
+  packages: write # push the Docker image to ghcr.io
   id-token: write # GitHub Pages deployment
 
 concurrency:
@@ -159,16 +160,13 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          # Project Pages are served from /<repo>/, e.g. https://koee-works.github.io/Cadence/
-          BASE_PATH: /${{ github.event.repository.name }}/
         run: |
           npm ci
-          npm run build
-
-      - name: Package web build
-        run: |
-          cd web/dist
-          zip -r "$GITHUB_WORKSPACE/Cadence-web-${{ needs.prepare.outputs.version }}.zip" .
+          # Downloadable build, served from the root of any web server.
+          BASE_PATH=/ npm run build
+          (cd dist && zip -r "$GITHUB_WORKSPACE/Cadence-web-${{ needs.prepare.outputs.version }}.zip" .)
+          # GitHub Pages build. Project Pages are served from /<repo>/, e.g. https://koee-works.github.io/Cadence/
+          BASE_PATH="/${{ github.event.repository.name }}/" npm run build
 
       - name: Upload web build for release
         uses: actions/upload-artifact@v4
@@ -195,6 +193,80 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  docker:
+    name: Web app Docker image
+    needs: [prepare, test]
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/cadence
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Image name in lowercase
+        run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
+
+      - name: Tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.prepare.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.prepare.outputs.version }},enable=${{ needs.prepare.outputs.prerelease == 'false' }}
+            type=raw,value=latest,enable=${{ needs.prepare.outputs.prerelease == 'false' }}
+
+      - name: Build for smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: web
+          load: true
+          tags: cadence-web:smoke
+          build-args: &firebase-args |
+            VITE_FIREBASE_API_KEY=${{ vars.VITE_FIREBASE_API_KEY }}
+            VITE_FIREBASE_APP_ID=${{ vars.VITE_FIREBASE_APP_ID }}
+            VITE_FIREBASE_AUTH_DOMAIN=${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+            VITE_FIREBASE_PROJECT_ID=${{ vars.VITE_FIREBASE_PROJECT_ID }}
+            VITE_FIREBASE_STORAGE_BUCKET=${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+            VITE_FIREBASE_MESSAGING_SENDER_ID=${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+
+      - name: Smoke test the container
+        run: |
+          docker run -d --name cadence-smoke -p 8080:8080 cadence-web:smoke
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          check() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$1")
+            echo "$1 -> $code"
+            [ "$code" = "200" ]
+          }
+          check /
+          check /manifest.webmanifest
+          check /sw.js
+          check /icon-512.png
+          check /a/deep/link   # falls back to index.html
+          curl -fs http://127.0.0.1:8080/ | grep -q '<div id="root">'
+          docker rm -f cadence-smoke
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push (amd64 + arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: web
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: *firebase-args
 
   android:
     name: Android release build
@@ -354,11 +426,12 @@ jobs:
 
   publish:
     name: Create GitHub Release
-    needs: [prepare, web, deploy-web, android, ios]
+    needs: [prepare, web, deploy-web, docker, android, ios]
     # Skipped jobs (unconfigured credentials, pre-releases) are fine; failed ones block the release.
     if: >-
       always() &&
       needs.web.result == 'success' &&
+      needs.docker.result == 'success' &&
       (needs.deploy-web.result == 'success' || needs.deploy-web.result == 'skipped') &&
       (needs.android.result == 'success' || needs.android.result == 'skipped') &&
       (needs.ios.result == 'success' || needs.ios.result == 'skipped')
@@ -390,6 +463,17 @@ jobs:
             # A tag push already has its tag. A manual run creates the tag at the commit being built.
             TARGET=()
             if [ "$EVENT_NAME" != "push" ]; then TARGET=(--target "$GITHUB_SHA"); fi
-            gh release create "$TAG" "${FILES[@]}" --title "Cadence ${TAG#v}" --generate-notes \
+            OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+            {
+              echo "## Run the web app"
+              echo
+              if [ "$PRERELEASE" = "false" ]; then
+                echo "- **Install it:** open https://${OWNER}.github.io/${GITHUB_REPOSITORY#*/}/ and choose **Install** in the browser's address bar or menu (Chrome, Edge, Safari's *Add to Dock* / *Add to Home Screen*)."
+              fi
+              echo "- **Docker:** \`docker run -d -p 8080:8080 ghcr.io/${OWNER}/cadence:${TAG#v}\`, then open http://localhost:8080"
+              echo "- **Static files:** unzip \`Cadence-web-${TAG#v}.zip\` onto any web server."
+            } > "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" "${FILES[@]}" --title "Cadence ${TAG#v}" \
+              --notes-file "$RUNNER_TEMP/notes.md" --generate-notes \
               "${TARGET[@]}" "${FLAGS[@]}"
           fi

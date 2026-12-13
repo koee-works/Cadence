@@ -1,0 +1,9 @@
+# Run the Cadence web app locally: docker compose up -d, then open http://localhost:8080
+services:
+  cadence-web:
+    image: ghcr.io/koee-works/cadence:latest
+    # To build from source instead of pulling the released image:
+    # build: ./web
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

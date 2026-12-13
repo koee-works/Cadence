@@ -40,13 +40,24 @@ configuration.
 The Android and iPhone apps are independent native implementations. They share
 backup and sync formats rather than a cross-platform UI or a single build.
 
+## Web
+
+The web app is in `web/` (see [its README](web/README.md)). There are three ways to run it:
+
+- **Install it as an app.** Open the hosted site and choose **Install** in Chrome or Edge, or **Add to Dock** / **Add to Home Screen** in Safari. It opens in its own window, works offline, and updates itself. Data stays in that browser's storage, as with the hosted site.
+- **Docker.** `docker run -d -p 8080:8080 ghcr.io/koee-works/cadence:latest`, then open http://localhost:8080. Or run `docker compose up -d` with the `docker-compose.yml` at the repository root. To build from source: `docker build -t cadence-web web`, optionally with `--build-arg VITE_FIREBASE_API_KEY=...` and the other `VITE_FIREBASE_*` values.
+- **Static files.** Unzip `Cadence-web-<version>.zip` from a GitHub Release onto any web server.
+
+Installing as an app needs HTTPS, or `localhost`. Google sign-in on a self-hosted copy also needs its domain added under **Firebase Console → Authentication → Settings → Authorized domains**.
+
 ## Releases
 
 Pushing a version tag publishes a release. The workflow in `.github/workflows/release.yml` runs the web and Android unit tests, then builds every platform that has credentials configured:
 
 | Output | Destination | Needs |
 | --- | --- | --- |
-| Web app | GitHub Pages (`https://koee-works.github.io/Cadence/`) for stable versions | Pages source set to **GitHub Actions** and the `VITE_FIREBASE_*` variables |
+| Web app | GitHub Pages (`https://koee-works.github.io/Cadence/`) for stable versions; a zip of static files on the GitHub Release | Pages source set to **GitHub Actions** and the `VITE_FIREBASE_*` variables |
+| Web Docker image | `ghcr.io/koee-works/cadence` (`:6.1.0`, `:6.1`, `:latest`), amd64 + arm64 | Nothing extra |
 | Android APK + AAB | GitHub Release; AAB to Google Play **internal** track | Android and Play secrets |
 | iPhone IPA | GitHub Release; uploaded to **TestFlight** | iOS secrets |
 
