@@ -88,7 +88,7 @@ final class CadenceStore {
             FetchDescriptor<RoutineModel>(sortBy: [SortDescriptor(\.createdAtMillis, order: .forward)])
         )) ?? []
         allLogs = (try? modelContext.fetch(
-            FetchDescriptor<EventLogModel>(sortBy: [SortDescriptor(\.loggedAtMillis, order: .descending)])
+            FetchDescriptor<EventLogModel>(sortBy: [SortDescriptor(\.loggedAtMillis, order: .reverse)])
         )) ?? []
 
         if !profiles.isEmpty && profiles.first(where: { $0.syncUuid == settings.activeProfileSyncUuid }) == nil {
