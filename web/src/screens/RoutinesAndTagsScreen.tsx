@@ -126,7 +126,7 @@ export const RoutinesAndTagsScreen: React.FC<RoutinesAndTagsScreenProps> = ({
                 onClick={() => onOpenRoutineEditor(null)}
               >
                 <Plus size={17} />
-                Create Routine
+                Add Routine
               </button>
             </div>
           ) : (

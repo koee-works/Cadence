@@ -610,12 +610,12 @@ fun RoutineEditorScreen(
                                 val qualityOptions = listOf(
                                     Triple(
                                         AlertQuality.SILENT_NOTIFICATION,
-                                        "Silent Notification",
+                                        "Silent",
                                         "Quiet banner in shade; no sound or vibration",
                                     ),
                                     Triple(
                                         AlertQuality.STANDARD_NOTIFICATION,
-                                        "Standard Notification",
+                                        "Standard",
                                         "Reminder sound and vibration with Log & Snooze",
                                     ),
                                     Triple(

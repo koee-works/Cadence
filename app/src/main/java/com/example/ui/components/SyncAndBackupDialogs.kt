@@ -120,7 +120,7 @@ fun SyncAndBackupCard(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Sync & Data Backup", style = MaterialTheme.typography.titleMedium)
+                    Text("Sync & Backup", style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = "Latest edit wins automatically across devices",
                         style = MaterialTheme.typography.bodySmall,
@@ -399,7 +399,7 @@ fun SyncAndBackupCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-Sync on Changes", style = MaterialTheme.typography.bodyLarge)
+                        Text("Auto-Sync Changes", style = MaterialTheme.typography.bodyLarge)
                         Text(
                             text = "Syncs shortly after you log, edit, or delete routines",
                             style = MaterialTheme.typography.bodySmall,
@@ -476,33 +476,34 @@ fun SyncAndBackupCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
+                // Stacked so the full labels fit on narrow phones.
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Button(
                         onClick = onExportBackup,
                         shape = CircleShape,
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .testTag("export_backup_button"),
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export", maxLines = 1)
+                        Text("Export JSON Backup", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = onRestoreBackup,
                         shape = CircleShape,
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .testTag("restore_backup_button"),
                     ) {
                         Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Restore", maxLines = 1)
+                        Text("Restore from JSON File", maxLines = 1)
                     }
                 }
             }

@@ -323,7 +323,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </p>
           <button type="button" className="btn btn-primary" onClick={onOpenRoutineEditor}>
             <Plus size={17} />
-            Create Routine
+            Add Routine
           </button>
         </div>
       )}

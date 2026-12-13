@@ -385,9 +385,9 @@ fun RoutineDetailScreen(
                                         else -> Icons.Rounded.NotificationsActive
                                     }
                                     val alertQualityName = when (routine.alertQuality) {
-                                        AlertQuality.SILENT_NOTIFICATION -> "Silent notification"
-                                        AlertQuality.STANDARD_NOTIFICATION -> "Standard notification"
-                                        AlertQuality.ALARM -> "Alarm alert"
+                                        AlertQuality.SILENT_NOTIFICATION -> "Silent"
+                                        AlertQuality.STANDARD_NOTIFICATION -> "Standard"
+                                        AlertQuality.ALARM -> "Alarm"
                                     }
                                     Icon(
                                         imageVector = alertIcon,

@@ -31,7 +31,7 @@ const NAV_ITEMS: Array<{
   label: string;
   icon: React.ReactNode;
 }> = [
-  { key: 'dashboard', label: 'Home', icon: <Home size={20} /> },
+  { key: 'dashboard', label: 'Today', icon: <Home size={20} /> },
   { key: 'routines', label: 'Routines', icon: <ListChecks size={20} /> },
   { key: 'summary', label: 'Summary', icon: <Calendar size={20} /> },
   { key: 'settings', label: 'Settings', icon: <Settings size={20} /> },
