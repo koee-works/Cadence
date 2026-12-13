@@ -11,19 +11,19 @@ enum ScheduleRuleType: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .afterCompletion: return "After Completion"
-        case .dailyLoop: return "Daily Loop"
-        case .afterDependency: return "After Dependency"
-        case .manualOnly: return "Manual Only"
+        case .afterCompletion: return "From Logged Event"
+        case .dailyLoop: return "Loop in Day"
+        case .afterDependency: return "Dependent Chain"
+        case .manualOnly: return "On-Demand"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .afterCompletion: return "Countdown starts when you log completion"
-        case .dailyLoop: return "Repeats inside a fixed daily time window"
-        case .afterDependency: return "Triggers automatically after another routine"
-        case .manualOnly: return "Log anytime without a scheduled countdown"
+        case .afterCompletion: return "Flexible timer starts from whenever you log now (e.g., +3h)"
+        case .dailyLoop: return "Repeats across a daily active window (e.g., 8 AM – 8 PM)"
+        case .afterDependency: return "Starts automatically once a prerequisite activity is completed"
+        case .manualOnly: return "Log whenever needed without automatic countdowns"
         }
     }
 }
@@ -92,8 +92,8 @@ enum RoutineUrgency: Int, Comparable {
         case .overdue: return "Overdue"
         case .dueSoon: return "Due Soon"
         case .onTrack: return "On Track"
-        case .waitingDependency: return "Waiting"
-        case .onDemand: return "On Demand"
+        case .waitingDependency: return "Waiting Chain"
+        case .onDemand: return "On-Demand"
         case .paused: return "Paused"
         }
     }

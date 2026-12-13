@@ -37,7 +37,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Appearance & Time") {
+                Section("Appearance & Theme") {
                     Picker("Theme", selection: Binding(
                         get: { store.settings.themePreference },
                         set: { store.settings.themePreference = $0 }
@@ -51,14 +51,14 @@ struct SettingsView: View {
                         get: { store.settings.use24HourFormat },
                         set: { store.settings.use24HourFormat = $0 }
                     ))
-                    Toggle("Show Seconds in Countdowns", isOn: Binding(
+                    Toggle("Show Seconds in Timers", isOn: Binding(
                         get: { store.settings.showSecondsInTimers },
                         set: { store.settings.showSecondsInTimers = $0 }
                     ))
                 }
 
                 Section("Notifications & Quiet Hours") {
-                    Toggle("Enable Reminders", isOn: Binding(
+                    Toggle("Enable Routine Reminders", isOn: Binding(
                         get: { store.settings.notificationsEnabled },
                         set: { enabled in
                             store.settings.notificationsEnabled = enabled

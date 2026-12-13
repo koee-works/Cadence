@@ -24,7 +24,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
         let logAction = UNNotificationAction(
             identifier: Constants.logActionId,
-            title: "Log Done",
+            title: "Log Now",
             options: [.authenticationRequired]
         )
         let snoozeAction = UNNotificationAction(

@@ -156,13 +156,13 @@ fun UrgencyPill(
     val extended = LocalCadenceColors.current
     val (bg, fg, label) = when (urgency) {
         RoutineUrgency.OVERDUE -> Triple(extended.overdueContainer, extended.overdueContent, "Overdue")
-        RoutineUrgency.DUE_SOON -> Triple(extended.dueSoonContainer, extended.dueSoonContent, "Due soon")
-        RoutineUrgency.ON_TRACK -> Triple(extended.onTrackContainer, extended.onTrackContent, "Active timer")
-        RoutineUrgency.WAITING_DEPENDENCY -> Triple(extended.waitingContainer, extended.waitingContent, "Waiting chain")
+        RoutineUrgency.DUE_SOON -> Triple(extended.dueSoonContainer, extended.dueSoonContent, "Due Soon")
+        RoutineUrgency.ON_TRACK -> Triple(extended.onTrackContainer, extended.onTrackContent, "On Track")
+        RoutineUrgency.WAITING_DEPENDENCY -> Triple(extended.waitingContainer, extended.waitingContent, "Waiting Chain")
         RoutineUrgency.ON_DEMAND -> Triple(
             MaterialTheme.colorScheme.surfaceContainerHigh,
             MaterialTheme.colorScheme.onSurfaceVariant,
-            if (ruleType != null && ruleType != ScheduleRuleType.MANUAL_ONLY) "Ready" else "On-demand",
+            if (ruleType != null && ruleType != ScheduleRuleType.MANUAL_ONLY) "Ready" else "On-Demand",
         )
         RoutineUrgency.PAUSED -> Triple(
             MaterialTheme.colorScheme.surfaceContainerHigh,

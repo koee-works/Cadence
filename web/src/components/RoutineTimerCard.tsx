@@ -176,7 +176,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
               </>
             ) : (
               <>
-                <UrgencyPill urgency={urgency} />
+                <UrgencyPill urgency={urgency} ruleType={routine.ruleType} />
                 <span className="muted-text">{ruleSubtitle}</span>
               </>
             )}
@@ -215,7 +215,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
         >
           <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
             <div className="row-gap-8">
-              <UrgencyPill urgency={urgency} />
+              <UrgencyPill urgency={urgency} ruleType={routine.ruleType} />
               <span className="muted-text">{ruleSubtitle}</span>
             </div>
             {routine.lastLoggedAtMillis != null && (

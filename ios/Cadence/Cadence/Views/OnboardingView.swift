@@ -85,7 +85,7 @@ struct OnboardingView: View {
                         Button {
                             store.applyStarterPack(.workFocus, skipSampleData: true)
                         } label: {
-                            Text("Start Empty Instead")
+                            Text("Start Empty")
                                 .font(.subheadline.weight(.medium))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)

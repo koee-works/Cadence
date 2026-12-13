@@ -122,7 +122,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
           />
           <div style={{ flex: 1 }}>
             <div className="row-gap-8" style={{ flexWrap: 'wrap' }}>
-              <UrgencyPill urgency={urgency} />
+              <UrgencyPill urgency={urgency} ruleType={routine.ruleType} />
               <span className="count-badge">{item.todayCount} logged today</span>
             </div>
             {effectiveDueMillis != null && routine.isActive ? (

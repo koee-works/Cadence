@@ -70,7 +70,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
         <div className="row-gap-8">
           <Moon size={18} color="var(--primary)" />
           <h3 className="font-display" style={{ fontSize: 17 }}>
-            Appearance &amp; Clock
+            Appearance &amp; Theme
           </h3>
         </div>
 
@@ -302,7 +302,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
               onClick={() => actions.triggerTestAlert('STANDARD_NOTIFICATION')}
             >
               <BellRing size={15} />
-              Standard Chime
+              Standard
             </button>
             <button
               type="button"

@@ -477,13 +477,13 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
                 {[
                   {
                     quality: 'SILENT_NOTIFICATION' as AlertQuality,
-                    title: 'Silent Notification',
+                    title: 'Silent',
                     desc: 'Quiet notification banner with no chime sound',
                     icon: <BellOff size={18} />,
                   },
                   {
                     quality: 'STANDARD_NOTIFICATION' as AlertQuality,
-                    title: 'Standard Notification',
+                    title: 'Standard',
                     desc: 'Gentle reminder chime & browser alert',
                     icon: <BellRing size={18} />,
                   },

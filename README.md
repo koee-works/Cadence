@@ -10,12 +10,12 @@ data on your device unless you choose a way to sync it.
 ## Features
 
 - **Flexible schedules.** Each routine follows one rule:
-  - *After completion*: due a set time after you last logged it (for example every 3 hours).
-  - *Daily loop*: repeats on an interval within a daily window (for example 7 am to 9 pm).
-  - *After another routine*: due a set delay after a different routine is logged, so you can chain activities.
-  - *Manual only*: no due time, just a log.
-- **Reminders that fit the task.** Silent notification, standard notification, or a
-  full alarm, with lead time, snooze, custom text, and quiet hours.
+  - *From Logged Event*: due a set time after you last logged it (for example every 3 hours).
+  - *Loop in Day*: repeats on an interval within a daily window (for example 8 AM to 8 PM).
+  - *Dependent Chain*: due a set delay after another routine is logged, so you can chain activities.
+  - *On-Demand*: no due time, just a log.
+- **Reminders that fit the task.** Silent, Standard, or Alarm, with lead time, snooze,
+  custom text, and quiet hours.
 - **Tags and colours** to group routines, with a dashboard filter per tag.
 - **Daily summaries** of everything logged, with history per routine.
 - **Profiles** for each person or household, which you can share with others through Google Cloud.

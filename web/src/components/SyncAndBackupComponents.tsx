@@ -577,7 +577,7 @@ export const SyncAndBackupCard: React.FC<{
       {settings.syncProvider !== 'LOCAL' && (
         <div className="row-between">
           <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>Auto-sync edits</div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>Auto-Sync Changes</div>
             <div className="muted-text" style={{ fontSize: 12 }}>
               {settings.lastSyncStatus}
               {settings.lastSyncMillis
@@ -635,7 +635,7 @@ export const SyncAndBackupCard: React.FC<{
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload size={15} />
-            Restore from JSON...
+            Restore from JSON File
           </button>
           <input
             ref={fileInputRef}

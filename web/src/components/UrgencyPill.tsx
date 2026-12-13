@@ -7,9 +7,12 @@ import {
   Link2,
   PauseCircle,
 } from 'lucide-react';
-import { RoutineUrgency } from '../models/types';
+import { RoutineUrgency, ScheduleRuleType } from '../models/types';
 
-export const UrgencyPill: React.FC<{ urgency: RoutineUrgency }> = ({ urgency }) => {
+export const UrgencyPill: React.FC<{ urgency: RoutineUrgency; ruleType?: ScheduleRuleType }> = ({
+  urgency,
+  ruleType,
+}) => {
   let label = 'On Track';
   let bg = 'var(--on-track-bg)';
   let fg = 'var(--on-track-fg)';
@@ -41,7 +44,8 @@ export const UrgencyPill: React.FC<{ urgency: RoutineUrgency }> = ({ urgency }) 
       Icon = Link2;
       break;
     case 'ON_DEMAND':
-      label = 'Ready';
+      // Same as Android: manual-only routines are "On-Demand"; scheduled ones not started yet are "Ready".
+      label = ruleType === 'MANUAL_ONLY' ? 'On-Demand' : 'Ready';
       bg = 'var(--surface-container)';
       fg = 'var(--on-surface-variant)';
       Icon = Hourglass;

@@ -41,7 +41,7 @@ struct RoutineDetailView: View {
                         Button {
                             _ = store.logRoutine(routineSyncUuid: routine.syncUuid)
                         } label: {
-                            Label("Log Done", systemImage: "checkmark.circle.fill")
+                            Label("Log Now", systemImage: "checkmark.circle.fill")
                                 .font(.subheadline.weight(.semibold))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)

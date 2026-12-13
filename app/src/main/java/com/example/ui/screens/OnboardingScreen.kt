@@ -91,7 +91,7 @@ fun OnboardingScreen(
                         onClick = { onComplete(emptySet()) },
                         modifier = Modifier.testTag("onboarding_skip_blank"),
                     ) {
-                        Text("Start Blank")
+                        Text("Start Empty")
                     }
 
                     Button(

@@ -4,7 +4,7 @@ enum DashboardFilter: String, CaseIterable, Identifiable {
     case all = "All"
     case dueNow = "Due / Soon"
     case waiting = "Chained"
-    case onDemand = "On Demand"
+    case onDemand = "On-Demand"
 
     var id: String { rawValue }
 }
@@ -264,7 +264,7 @@ struct DashboardView: View {
                     let triggered = store.logRoutine(routineSyncUuid: routine.syncUuid)
                     toastMessage = triggered.isEmpty ? "Logged \(routine.name)" : "Logged & triggered \(triggered.joined(separator: ", "))"
                 } label: {
-                    Label("Log Done", systemImage: "checkmark.circle.fill")
+                    Label("Log Now", systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
