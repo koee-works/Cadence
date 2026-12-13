@@ -1,14 +1,71 @@
 # Cadence
 
-Cadence is maintained as two native apps with separate platform source and build
-projects:
+Cadence is a routine tracker for things that repeat on a rhythm rather than a fixed
+clock: feeds, naps, medication, watering, stretching breaks. Log something when it
+happens, and Cadence works out when it's next due, reminds you, and keeps a daily log.
+
+It runs on **Android**, **iPhone**, and the **web**, works fully offline, and keeps your
+data on your device unless you choose a way to sync it.
+
+## Features
+
+- **Flexible schedules.** Each routine follows one rule:
+  - *After completion*: due a set time after you last logged it (for example every 3 hours).
+  - *Daily loop*: repeats on an interval within a daily window (for example 7 am to 9 pm).
+  - *After another routine*: due a set delay after a different routine is logged, so you can chain activities.
+  - *Manual only*: no due time, just a log.
+- **Reminders that fit the task.** Silent notification, standard notification, or a
+  full alarm, with lead time, snooze, custom text, and quiet hours.
+- **Tags and colours** to group routines, with a dashboard filter per tag.
+- **Daily summaries** of everything logged, with history per routine.
+- **Profiles** for each person or household, which you can share with others through Google Cloud.
+- **Starter packs** during setup, so you don't begin from an empty screen.
+
+## Get Cadence
+
+| Platform | How |
+| --- | --- |
+| Android | Download the `.apk` from the [latest release](https://github.com/koee-works/Cadence/releases/latest). Allow installs from your browser or file manager when Android asks. |
+| Web | Open [koee-works.github.io/Cadence](https://koee-works.github.io/Cadence/), or install it as an app (below). |
+| Self-hosted web | `docker run -d -p 8080:8080 ghcr.io/koee-works/cadence:latest`, then open http://localhost:8080. |
+| iPhone | Not distributed yet. Use the web app (Safari → Share → **Add to Home Screen**), or build it yourself (below). |
+
+### Installing the web app
+
+- **Install it as an app.** Open the hosted site and choose **Install** in Chrome or Edge, or **Add to Dock** / **Add to Home Screen** in Safari. It opens in its own window, works offline, and updates itself. Data stays in that browser's storage, as with the hosted site.
+- **Docker.** `docker run -d -p 8080:8080 ghcr.io/koee-works/cadence:latest`, then open http://localhost:8080. Or run `docker compose up -d` with the `docker-compose.yml` at the repository root. To build from source: `docker build -t cadence-web web`, optionally with `--build-arg VITE_FIREBASE_API_KEY=...` and the other `VITE_FIREBASE_*` values.
+- **Static files.** Unzip `Cadence-web-<version>.zip` from a GitHub Release onto any web server.
+
+Installing as an app needs HTTPS, or `localhost`. Google sign-in on a self-hosted copy also needs its domain added under **Firebase Console → Authentication → Settings → Authorized domains**.
+
+## Sync and backup
+
+Cadence is local-first. Pick one way to sync, or none:
+
+| Option | Where | What it does |
+| --- | --- | --- |
+| Local only | All | Nothing leaves the device. The default. |
+| Backups | All | Export and restore a JSON file. Backups move between Android, iPhone, and web. |
+| Google Cloud | All | Syncs through Firebase with Google sign-in, and lets you share a profile with others. |
+| WebDAV / Nextcloud | All | Syncs one snapshot file on your own server. |
+| CalDAV | All | Publishes due routines as tasks in a CalDAV calendar. |
+| Synced folder | Android | Syncs through any folder another app keeps in sync (Syncthing, Nextcloud, FolderSync, ...). Each device writes its own file, so sync clients rarely create conflicts, and Cadence merges any conflicted copies they make. See [the design](docs/folder-sync.md). |
+
+Whatever you choose, the latest edit wins when two devices change the same thing, and
+deletions spread to every device.
+
+## Building from source
+
+Cadence is three apps in one repository. They share backup and sync formats rather
+than a cross-platform UI:
 
 | Platform | Project | Main sources |
 | --- | --- | --- |
 | Android | Gradle project at the repository root (`:app`) | `app/src/main/java/com/example/` |
 | iPhone | `ios/Cadence/Cadence.xcodeproj` | `ios/Cadence/Cadence/` |
+| Web | Vite + React + TypeScript in `web/` | `web/src/` |
 
-## Android
+### Android
 
 Build the debug APK or run the unit tests from the repository root:
 
@@ -20,9 +77,9 @@ Build the debug APK or run the unit tests from the repository root:
 The Android app uses the Android SDK configured by Gradle (compile SDK 36,
 extension level 1). Android Studio can open this repository directly.
 
-## iPhone
+### iPhone
 
-Build on macOS with Xcode 15.4 or newer and the iOS 17 SDK:
+Build on macOS with Xcode 16 or newer and the iOS 17 SDK:
 
 ```sh
 xcodebuild \
@@ -37,18 +94,20 @@ The project resolves Firebase and Google Sign-In through Swift Package Manager.
 See [the iOS guide](ios/Cadence/README.md) for signing and optional Firebase
 configuration.
 
-The Android and iPhone apps are independent native implementations. They share
-backup and sync formats rather than a cross-platform UI or a single build.
+### Web
 
-## Web
+```sh
+cd web
+npm install
+npm run dev     # local dev server
+npm test        # unit tests
+npm run build   # production build in web/dist
+```
 
-The web app is in `web/` (see [its README](web/README.md)). There are three ways to run it:
+See [the web README](web/README.md) for Firebase, WebDAV, and CalDAV setup, and
+`docker build -t cadence-web web` to build the Docker image.
 
-- **Install it as an app.** Open the hosted site and choose **Install** in Chrome or Edge, or **Add to Dock** / **Add to Home Screen** in Safari. It opens in its own window, works offline, and updates itself. Data stays in that browser's storage, as with the hosted site.
-- **Docker.** `docker run -d -p 8080:8080 ghcr.io/koee-works/cadence:latest`, then open http://localhost:8080. Or run `docker compose up -d` with the `docker-compose.yml` at the repository root. To build from source: `docker build -t cadence-web web`, optionally with `--build-arg VITE_FIREBASE_API_KEY=...` and the other `VITE_FIREBASE_*` values.
-- **Static files.** Unzip `Cadence-web-<version>.zip` from a GitHub Release onto any web server.
-
-Installing as an app needs HTTPS, or `localhost`. Google sign-in on a self-hosted copy also needs its domain added under **Firebase Console → Authentication → Settings → Authorized domains**.
+Pull requests run the web and Android tests, and the iPhone build when `ios/` changes.
 
 ## Releases
 

@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -180,6 +184,16 @@ fun CadenceApp(
                 )
             }
         }
+    }
+
+    // Folder sync has no change notifications, so check the folder whenever the app returns.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) viewModel.syncFolderOnForeground()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(uiState.bannerMessage) {
@@ -386,6 +400,7 @@ fun CadenceApp(
                                 onSaveDavConfigAndEnable = viewModel::saveDavConfigAndEnable,
                                 onExportBackupToUri = viewModel::exportBackupToUri,
                                 onLoadBackupPreviewFromUri = viewModel::loadBackupPreviewFromUri,
+                                onSyncFolderPicked = viewModel::onSyncFolderPicked,
                                 onConfirmRestoreBackup = viewModel::confirmRestoreBackup,
                                 onDismissBackupPreview = viewModel::dismissBackupPreview,
                             )

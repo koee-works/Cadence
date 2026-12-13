@@ -59,6 +59,7 @@ class CadenceApplication : Application() {
             googleCloudAdapter = googleCloudAdapter,
             webDavAdapter = WebDavSyncAdapter(),
             calDavAdapter = CalDavSyncAdapter(),
+            contentResolver = contentResolver,
         )
     }
 

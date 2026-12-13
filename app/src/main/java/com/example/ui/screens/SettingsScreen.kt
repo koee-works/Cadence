@@ -111,6 +111,7 @@ fun SettingsScreen(
     onSaveDavConfigAndEnable: (SyncProvider, DavConnectionConfig) -> Unit,
     onExportBackupToUri: (android.content.ContentResolver, Uri, String) -> Unit,
     onLoadBackupPreviewFromUri: (android.content.ContentResolver, Uri, String) -> Unit,
+    onSyncFolderPicked: (android.content.ContentResolver, Uri) -> Unit = { _, _ -> },
     onConfirmRestoreBackup: (RestoreMode) -> Unit,
     onDismissBackupPreview: () -> Unit,
     modifier: Modifier = Modifier,
@@ -166,6 +167,11 @@ fun SettingsScreen(
             val fileName = resolveUriDisplayName(context, uri) ?: "cadence-backup.json"
             onExportBackupToUri(context.contentResolver, uri, fileName)
         }
+    }
+    val syncFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) onSyncFolderPicked(context.contentResolver, uri)
     }
     val restoreBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -593,6 +599,7 @@ fun SettingsScreen(
                         onClearDavTestState()
                         davConfigProvider = provider
                     },
+                    onChooseSyncFolder = { syncFolderLauncher.launch(null) },
                     onSyncNow = onSyncNow,
                     onExportBackup = {
                         val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
