@@ -326,7 +326,7 @@
 
 /* Begin XCBuildConfiguration section */
 		CF0100012C00000100000001 /* Debug */ = {
-			isa = PBXBuildConfiguration;
+			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -345,7 +345,7 @@
 			name = Debug;
 		};
 		CF0100022C00000100000001 /* Release */ = {
-			isa = PBXBuildConfiguration;
+			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -362,7 +362,7 @@
 			name = Release;
 		};
 		CF0100042C00000100000001 /* Debug */ = {
-			isa = PBXBuildConfiguration;
+			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -382,7 +382,7 @@
 			name = Debug;
 		};
 		CF0100052C00000100000001 /* Release */ = {
-			isa = PBXBuildConfiguration;
+			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -405,7 +405,7 @@
 
 /* Begin XCConfigurationList section */
 		CF0100002C00000100000001 /* Build configuration list for PBXProject "Cadence" */ = {
-			isa = PBXConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				CF0100012C00000100000001 /* Debug */,
 				CF0100022C00000100000001 /* Release */,
@@ -414,7 +414,7 @@
 			defaultConfigurationName = Release;
 		};
 		CF0100032C00000100000001 /* Build configuration list for PBXNativeTarget "Cadence" */ = {
-			isa = PBXConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				CF0100042C00000100000001 /* Debug */,
 				CF0100052C00000100000001 /* Release */,
