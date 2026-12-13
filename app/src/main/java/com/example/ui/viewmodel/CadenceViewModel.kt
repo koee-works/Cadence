@@ -33,6 +33,7 @@ import com.example.ui.theme.ThemePreference
 import com.example.ui.util.TimeFormatters
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -735,6 +736,52 @@ class CadenceViewModel(
                         syncNow()
                     }
                 }
+                SyncProvider.FOLDER -> {
+                    if (uiState.value.settings.syncFolderUri.isNotBlank()) {
+                        syncNow()
+                    } else {
+                        bannerMessage.value = "Choose a folder to start folder sync"
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Called with the folder picked for folder sync. Keeps access to it across restarts,
+     * releases access to the previously picked folder, and starts syncing.
+     */
+    fun onSyncFolderPicked(contentResolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val granted = runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+            if (granted.isFailure) {
+                bannerMessage.value = "Cadence couldn't keep access to that folder. Try another one."
+                return@launch
+            }
+            val previous = uiState.value.settings.syncFolderUri
+            if (previous.isNotBlank() && previous != uri.toString()) {
+                runCatching { contentResolver.releasePersistableUriPermission(Uri.parse(previous), flags) }
+            }
+            val name = com.example.data.sync.DocumentTreeSyncFolder.displayName(contentResolver, uri)
+                ?: uri.lastPathSegment.orEmpty()
+            settingsDataStore.setSyncFolder(uri.toString(), name)
+            settingsDataStore.setSyncProvider(SyncProvider.FOLDER)
+            syncNow()
+        }
+    }
+
+    /** Folder sync has no change notifications, so the app checks the folder when it returns. */
+    fun syncFolderOnForeground() {
+        val coordinator = syncCoordinator ?: return
+        viewModelScope.launch {
+            val settings = settingsDataStore.settingsFlow.first()
+            if (settings.syncProvider == SyncProvider.FOLDER &&
+                settings.autoSyncEnabled &&
+                settings.syncFolderUri.isNotBlank()
+            ) {
+                coordinator.syncNow(isBackground = true)
             }
         }
     }

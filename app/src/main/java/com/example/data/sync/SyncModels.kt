@@ -25,6 +25,10 @@ enum class SyncProvider(
         label = "CalDAV Server",
         subtitle = "Sync due routines as iCalendar tasks (VTODO)",
     ),
+    FOLDER(
+        label = "Synced Folder",
+        subtitle = "Use a folder kept in sync by Syncthing, Nextcloud, Dropbox, or similar",
+    ),
 }
 
 enum class RestoreMode {

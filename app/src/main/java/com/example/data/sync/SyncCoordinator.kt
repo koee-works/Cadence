@@ -48,6 +48,8 @@ class SyncCoordinator(
     private val googleCloudAdapter: GoogleCloudSyncAdapter,
     private val webDavAdapter: WebDavSyncAdapter,
     private val calDavAdapter: CalDavSyncAdapter,
+    /** Needed for folder sync; folder sync reports an error without it. */
+    private val contentResolver: ContentResolver? = null,
     private val externalScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     private val syncMutex = Mutex()
@@ -85,6 +87,9 @@ class SyncCoordinator(
             if (settings.syncProvider == SyncProvider.GOOGLE_CLOUD && safeCurrentFirebaseUser() == null) {
                 return@launch
             }
+            if (settings.syncProvider == SyncProvider.FOLDER && settings.syncFolderUri.isBlank()) {
+                return@launch
+            }
             syncNow(isBackground = true)
         }
     }
@@ -116,6 +121,7 @@ class SyncCoordinator(
                 SyncProvider.GOOGLE_CLOUD -> syncWithGoogleCloud()
                 SyncProvider.WEBDAV -> syncWithWebDav()
                 SyncProvider.CALDAV -> syncWithCalDav()
+                SyncProvider.FOLDER -> syncWithFolder()
             }
             val now = System.currentTimeMillis()
             settingsDataStore.recordSyncResult(
@@ -245,6 +251,54 @@ class SyncCoordinator(
         } else {
             formatSyncSummary("WebDAV", mergeStats, mergedLocal.routines.size)
         }
+    }
+
+    private suspend fun syncWithFolder(): String {
+        val settings = settingsDataStore.settingsFlow.first()
+        val resolver = contentResolver
+            ?: throw IllegalStateException("Folder sync isn't available in this build.")
+        if (settings.syncFolderUri.isBlank()) {
+            throw IllegalStateException("Choose a folder to sync with.")
+        }
+        val treeUri = Uri.parse(settings.syncFolderUri)
+        val hasAccess = resolver.persistedUriPermissions.any {
+            it.uri == treeUri && it.isReadPermission && it.isWritePermission
+        }
+        if (!hasAccess) {
+            throw IllegalStateException("Cadence no longer has access to \"${settings.syncFolderName}\". Choose the folder again.")
+        }
+
+        val deviceId = settingsDataStore.getOrCreateDeviceId()
+        val previous = FolderSyncState.fromJson(settingsDataStore.getFolderSyncStateJson(), deviceId)
+        val result = FolderSyncEngine.run(
+            folder = DocumentTreeSyncFolder(resolver, treeUri),
+            previous = previous,
+            host = object : FolderSyncHost {
+                // Same as WebDAV: share settings in the file, but don't apply other devices' settings.
+                override suspend fun exportLocal() = snapshotStore.exportSnapshot(includeSettings = true)
+                override suspend fun applyRemote(snapshot: CadenceSyncSnapshot) =
+                    snapshotStore.mergeSnapshot(snapshot, applyPortableSettings = false)
+                override fun newDeviceId() = java.util.UUID.randomUUID().toString()
+                override fun nowMillis() = System.currentTimeMillis()
+            },
+        )
+        settingsDataStore.saveFolderSyncState(result.state.toJson(), result.state.deviceId)
+        return formatFolderSyncSummary(result)
+    }
+
+    private fun formatFolderSyncSummary(result: FolderSyncResult): String {
+        val parts = mutableListOf<String>()
+        val devices = result.otherDeviceCount
+        parts += when (devices) {
+            0 -> "No other devices in the folder yet"
+            1 -> "Synced with 1 other device"
+            else -> "Synced with $devices other devices"
+        }
+        if (result.mergeStats.totalChanges > 0) parts += "${result.mergeStats.totalChanges} changes merged"
+        if (result.archived.isNotEmpty()) parts += "resolved ${result.archived.size} conflicted copy(ies)"
+        if (result.skipped.isNotEmpty()) parts += "${result.skipped.size} file(s) still syncing or from a newer Cadence"
+        if (result.deviceIdChanged) parts += "this device now has a new sync ID"
+        return parts.joinToString(" · ")
     }
 
     private suspend fun syncWithCalDav(): String {

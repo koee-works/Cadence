@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -90,6 +91,7 @@ fun SyncAndBackupCard(
     onGoogleSignIn: () -> Unit,
     onGoogleSignOut: () -> Unit,
     onOpenDavConfig: (SyncProvider) -> Unit,
+    onChooseSyncFolder: () -> Unit = {},
     onSyncNow: () -> Unit,
     onExportBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
@@ -156,6 +158,8 @@ fun SyncAndBackupCard(
                                     settings.calDavCollectionUrl.isBlank()
                                 ) {
                                     onOpenDavConfig(provider)
+                                } else if (provider == SyncProvider.FOLDER && settings.syncFolderUri.isBlank()) {
+                                    onChooseSyncFolder()
                                 } else {
                                     onSelectSyncProvider(provider)
                                 }
@@ -337,6 +341,57 @@ fun SyncAndBackupCard(
                 }
             }
 
+            if (settings.syncProvider == SyncProvider.FOLDER) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = extended.sectionSurface,
+                    border = BorderStroke(1.dp, extended.cardBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Sync Folder", style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    text = settings.syncFolderName.ifBlank {
+                                        if (settings.syncFolderUri.isBlank()) "No folder chosen yet" else "Chosen folder"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            FilledTonalButton(
+                                onClick = onChooseSyncFolder,
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("sync_folder_choose_button"),
+                            ) {
+                                Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (settings.syncFolderUri.isBlank()) "Choose" else "Change")
+                            }
+                        }
+                        Text(
+                            text = "Pick an empty folder that another app keeps in sync, such as Syncthing, " +
+                                "Nextcloud, or FolderSync. Choose the same folder on each device. " +
+                                "Each device writes its own file, and Cadence merges them.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             if (settings.syncProvider != SyncProvider.LOCAL) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -363,6 +418,7 @@ fun SyncAndBackupCard(
                     SyncProvider.GOOGLE_CLOUD -> isGoogleSignedIn
                     SyncProvider.WEBDAV, SyncProvider.CALDAV ->
                         settings.davServerUrl.isNotBlank() || settings.calDavCollectionUrl.isNotBlank()
+                    SyncProvider.FOLDER -> settings.syncFolderUri.isNotBlank()
                 }
 
                 FilledTonalButton(
@@ -842,6 +898,7 @@ private fun providerIcon(provider: SyncProvider, isGoogleSignedIn: Boolean): Ima
     SyncProvider.GOOGLE_CLOUD -> if (isGoogleSignedIn) Icons.Rounded.CloudDone else Icons.Rounded.Cloud
     SyncProvider.WEBDAV -> Icons.Rounded.Storage
     SyncProvider.CALDAV -> Icons.Rounded.EventRepeat
+    SyncProvider.FOLDER -> Icons.Rounded.Folder
 }
 
 private fun formatDateTime(millis: Long, use24Hour: Boolean): String {

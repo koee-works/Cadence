@@ -49,6 +49,9 @@ data class UserSettings(
     val davAllowInsecureHttp: Boolean = false,
     val davLastEtag: String? = null,
     val deviceId: String = "",
+    /** Folder picked for folder sync (a Storage Access Framework tree URI), or blank. */
+    val syncFolderUri: String = "",
+    val syncFolderName: String = "",
 )
 
 class SettingsDataStore(private val context: Context) {
@@ -81,6 +84,9 @@ class SettingsDataStore(private val context: Context) {
         val DAV_ALLOW_INSECURE_HTTP = booleanPreferencesKey("dav_allow_insecure_http")
         val DAV_LAST_ETAG = stringPreferencesKey("dav_last_etag")
         val DEVICE_ID = stringPreferencesKey("device_id")
+        val SYNC_FOLDER_URI = stringPreferencesKey("sync_folder_uri")
+        val SYNC_FOLDER_NAME = stringPreferencesKey("sync_folder_name")
+        val FOLDER_SYNC_STATE = stringPreferencesKey("folder_sync_state")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -116,6 +122,8 @@ class SettingsDataStore(private val context: Context) {
             davAllowInsecureHttp = prefs[Keys.DAV_ALLOW_INSECURE_HTTP] ?: false,
             davLastEtag = prefs[Keys.DAV_LAST_ETAG],
             deviceId = prefs[Keys.DEVICE_ID] ?: "",
+            syncFolderUri = prefs[Keys.SYNC_FOLDER_URI] ?: "",
+            syncFolderName = prefs[Keys.SYNC_FOLDER_NAME] ?: "",
         )
     }
 
@@ -125,6 +133,29 @@ class SettingsDataStore(private val context: Context) {
         val created = UUID.randomUUID().toString()
         context.dataStore.edit { it[Keys.DEVICE_ID] = created }
         return created
+    }
+
+    /** Saves the folder picked for folder sync and resets the engine state for it. */
+    suspend fun setSyncFolder(uri: String, displayName: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SYNC_FOLDER_URI] = uri
+            prefs[Keys.SYNC_FOLDER_NAME] = displayName
+            prefs.remove(Keys.FOLDER_SYNC_STATE)
+            prefs.remove(Keys.LAST_SYNC_ERROR)
+        }
+    }
+
+    suspend fun getFolderSyncStateJson(): String? = context.dataStore.data.first()[Keys.FOLDER_SYNC_STATE]
+
+    /**
+     * Saves the engine state after a folder sync. When the engine moved to a new device ID
+     * (another install was using ours), the app's device ID follows it.
+     */
+    suspend fun saveFolderSyncState(stateJson: String, deviceId: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.FOLDER_SYNC_STATE] = stateJson
+            prefs[Keys.DEVICE_ID] = deviceId
+        }
     }
 
     suspend fun getDecryptedDavPassword(): String {
