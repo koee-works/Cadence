@@ -222,7 +222,7 @@ struct ProfileManagerSheet: View {
         .swipeActions(edge: .trailing) {
             if store.profiles.count > 1 && (!profile.isShared || profile.ownerUid == coordinator.signedInUser?.uid) {
                 Button("Delete", role: .destructive) {
-                    store.deleteProfile(profile.syncUuid)
+                    store.deleteProfile(syncUuid: profile.syncUuid)
                 }
             }
         }
