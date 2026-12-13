@@ -39,3 +39,54 @@ configuration.
 
 The Android and iPhone apps are independent native implementations. They share
 backup and sync formats rather than a cross-platform UI or a single build.
+
+## Web
+
+The web app is in `web/` (see [its README](web/README.md)). There are three ways to run it:
+
+- **Install it as an app.** Open the hosted site and choose **Install** in Chrome or Edge, or **Add to Dock** / **Add to Home Screen** in Safari. It opens in its own window, works offline, and updates itself. Data stays in that browser's storage, as with the hosted site.
+- **Docker.** `docker run -d -p 8080:8080 ghcr.io/koee-works/cadence:latest`, then open http://localhost:8080. Or run `docker compose up -d` with the `docker-compose.yml` at the repository root. To build from source: `docker build -t cadence-web web`, optionally with `--build-arg VITE_FIREBASE_API_KEY=...` and the other `VITE_FIREBASE_*` values.
+- **Static files.** Unzip `Cadence-web-<version>.zip` from a GitHub Release onto any web server.
+
+Installing as an app needs HTTPS, or `localhost`. Google sign-in on a self-hosted copy also needs its domain added under **Firebase Console → Authentication → Settings → Authorized domains**.
+
+## Releases
+
+Pushing a version tag publishes a release. The workflow in `.github/workflows/release.yml` runs the web and Android unit tests, then builds every platform that has credentials configured:
+
+| Output | Destination | Needs |
+| --- | --- | --- |
+| Web app | GitHub Pages (`https://koee-works.github.io/Cadence/`) for stable versions; a zip of static files on the GitHub Release | Pages source set to **GitHub Actions** and the `VITE_FIREBASE_*` variables |
+| Web Docker image | `ghcr.io/koee-works/cadence` (`:6.1.0`, `:6.1`, `:latest`), amd64 + arm64 | Nothing extra |
+| Android APK + AAB | GitHub Release; AAB to Google Play **internal** track | Android and Play secrets |
+| iPhone IPA | GitHub Release; uploaded to **TestFlight** | iOS secrets |
+
+Then the workflow creates the GitHub Release with every artifact attached. Tags with a `-` suffix (for example `v6.1.0-beta.1`) become pre-releases and are not deployed to GitHub Pages.
+
+```sh
+git tag v6.1.0
+git push origin v6.1.0
+```
+
+You can also start the workflow manually from **Actions → Release → Run workflow** and enter the version (for example `6.1.0`). The version must use `MAJOR.MINOR.PATCH`. Android `versionCode` and the iOS build number come from the workflow run number, offset so they keep increasing.
+
+### Repository variables (Settings → Secrets and variables → Actions → Variables)
+
+Firebase web config is public, so these are variables, not secrets: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`. Values are in `web/.env.example`.
+
+### Secrets
+
+Each platform is skipped until all of its secrets are set. Nothing else needs changing.
+
+**Android** (all three required):
+- `ANDROID_KEYSTORE_BASE64`: the upload keystore, base64-encoded (`base64 -w0 my-upload-key.jks`). Its key alias must be `upload`.
+- `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`
+
+**Google Play** (needs the Android secrets plus):
+- `PLAY_SERVICE_ACCOUNT_JSON`: a Play Console service account JSON key with release permission for `com.aistudio.cadence.mvrktq`
+
+**iOS** (all required):
+- `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`: an Apple Distribution certificate exported as `.p12`
+- `IOS_PROVISIONING_PROFILE_BASE64`: an App Store provisioning profile for `com.aistudio.cadence.ios.mvrktq`, base64-encoded
+- `IOS_TEAM_ID`: the Apple Developer team ID
+- `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8_BASE64`: an App Store Connect API key (the `.p8` file, base64-encoded)

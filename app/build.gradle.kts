@@ -8,6 +8,11 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+// Version overrides are passed by the release workflow (-PcadenceVersionCode / -PcadenceVersionName).
+// Local builds fall back to the values below.
+val cadenceVersionCode = (findProperty("cadenceVersionCode") as String?)?.toInt() ?: 6
+val cadenceVersionName = findProperty("cadenceVersionName") as String? ?: "6.0"
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -16,8 +21,8 @@ android {
     applicationId = "com.aistudio.cadence.mvrktq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 6
-    versionName = "6.0"
+    versionCode = cadenceVersionCode
+    versionName = cadenceVersionName
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
