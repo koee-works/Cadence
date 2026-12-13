@@ -178,7 +178,7 @@ WebDAV could later move from one shared `cadence-sync.json` to this per-device f
 5. ~~Web adapter and UI (Chromium only)~~ (done). The handle is kept in IndexedDB
    (`syncFolderHandleStore.ts`). The web app syncs when the tab regains focus, every
    minute while visible, and shortly after edits. When the browser drops permission, the
-   settings panel shows an **Allow access** button.
+   settings panel shows an **Allow Access** button.
 6. Optional: move WebDAV to the per-device format via a WebDAV `SyncFolder`.
 
 ## Open questions

@@ -545,7 +545,7 @@ export const SyncAndBackupCard: React.FC<{
         <div className="surface-low col-gap-8" style={{ padding: 12 }}>
           <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
             <div>
-              <div style={{ fontWeight: 700, fontSize: 14 }}>Sync folder</div>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>Sync Folder</div>
               <div className="muted-text" style={{ fontSize: 12 }}>
                 {folderAccess === 'none'
                   ? 'No folder chosen yet'
@@ -557,18 +557,18 @@ export const SyncAndBackupCard: React.FC<{
             <div className="row-gap-8" style={{ display: 'flex', gap: 8 }}>
               {folderAccess === 'needs-permission' && (
                 <button type="button" className="btn btn-sm btn-tonal" onClick={onReconnectSyncFolder}>
-                  Allow access
+                  Allow Access
                 </button>
               )}
               <button type="button" className="btn btn-sm btn-outlined" onClick={onChooseSyncFolder}>
-                {folderAccess === 'none' ? 'Choose folder' : 'Change folder'}
+                {folderAccess === 'none' ? 'Choose Folder' : 'Change Folder'}
               </button>
             </div>
           </div>
           <div className="muted-text" style={{ fontSize: 12 }}>
             Pick an empty folder inside Dropbox, OneDrive, iCloud Drive, Google Drive, or any folder
             another app keeps in sync, and choose the same folder on your other devices. Each device
-            writes its own file and Cadence merges them. The browser may ask for permission again on
+            writes its own file, and Cadence merges them. The browser may ask for permission again on
             later visits.
           </div>
         </div>

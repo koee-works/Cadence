@@ -202,7 +202,7 @@ export const CadenceProvider: React.FC<{
     isFolderSyncSupported() ? 'none' : 'unsupported',
   );
   const folderAccessRef = useRef<FolderAccess>(folderAccess);
-  // Kept in memory so "Allow access" can ask for permission straight from the click.
+  // Kept in memory so "Allow Access" can ask for permission straight from the click.
   const folderHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
 
   const refreshFolderAccess = useCallback(async (): Promise<FolderAccess> => {
