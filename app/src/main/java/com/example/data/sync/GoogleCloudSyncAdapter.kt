@@ -124,6 +124,12 @@ object GoogleAuthHelper {
         return if (id == 0) null else context.getString(id).takeIf { it.isNotBlank() }
     }
 
+    /** False for builds made without google-services.json, where Google sign-in can't work. */
+    fun isConfigured(context: Context): Boolean = webClientId(context) != null
+
+    const val NOT_CONFIGURED_MESSAGE =
+        "Google sign-in isn't set up in this version of Cadence. Use Synced Folder, WebDAV, or backups instead."
+
     fun attemptAutoSignIn(
         context: Context,
         credentialManager: CredentialManager,
@@ -173,7 +179,7 @@ object GoogleAuthHelper {
         onAuthCancelled: () -> Unit = {},
     ) {
         val clientId = webClientId(context) ?: run {
-            onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+            onAuthError(NOT_CONFIGURED_MESSAGE)
             return
         }
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()

@@ -73,6 +73,7 @@ import com.example.data.sync.DavConnectionConfig
 import com.example.data.sync.DavTestState
 import com.example.data.sync.RestoreMode
 import com.example.data.sync.SyncOperationState
+import com.example.data.sync.GoogleAuthHelper
 import com.example.data.sync.SyncProvider
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.util.TimeFormatters
@@ -87,6 +88,8 @@ fun SyncAndBackupCard(
     isGoogleSignedIn: Boolean,
     googleAccountEmail: String?,
     onSelectSyncProvider: (SyncProvider) -> Unit,
+    /** False when this build has no Google configuration; sign-in is then shown as unavailable. */
+    isGoogleSignInAvailable: Boolean = true,
     onSetAutoSyncEnabled: (Boolean) -> Unit,
     onGoogleSignIn: () -> Unit,
     onGoogleSignOut: () -> Unit,
@@ -189,7 +192,11 @@ fun SyncAndBackupCard(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = provider.subtitle,
+                                    text = if (provider == SyncProvider.GOOGLE_CLOUD && !isGoogleSignInAvailable) {
+                                        "Not available in this version"
+                                    } else {
+                                        provider.subtitle
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -226,12 +233,17 @@ fun SyncAndBackupCard(
                     ) {
                         if (!isGoogleSignedIn) {
                             Text(
-                                text = "Sign in with Google to sync profiles, routines, tags, and history across your devices.",
+                                text = if (isGoogleSignInAvailable) {
+                                    "Sign in with Google to sync profiles, routines, tags, and history across your devices."
+                                } else {
+                                    GoogleAuthHelper.NOT_CONFIGURED_MESSAGE
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Button(
                                 onClick = onGoogleSignIn,
+                                enabled = isGoogleSignInAvailable,
                                 shape = CircleShape,
                                 modifier = Modifier
                                     .fillMaxWidth()
