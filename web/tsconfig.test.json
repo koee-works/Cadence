@@ -3,7 +3,9 @@
     "target": "ES2022",
     "lib": [
       "ES2022",
-      "DOM"
+      "DOM",
+      "DOM.Iterable",
+      "DOM.AsyncIterable"
     ],
     "module": "CommonJS",
     "moduleResolution": "node",
@@ -28,6 +30,9 @@
     "src/sync/syncConflictResolver.ts",
     "tests/folderSyncEngine.test.ts",
     "tests/memorySyncFolder.ts",
-    "src/sync/folderSyncEngine.ts"
+    "src/sync/folderSyncEngine.ts",
+    "tests/fileSystemSyncFolder.test.ts",
+    "tests/fakeDirectoryHandle.ts",
+    "src/sync/fileSystemSyncFolder.ts"
   ]
 }

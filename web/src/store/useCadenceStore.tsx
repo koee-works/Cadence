@@ -68,7 +68,14 @@ import {
   subscribeGoogleAuthState,
   subscribeSharedProfilesSignals,
 } from '../sync/googleCloudSyncAdapter';
-import { runSyncCycle, testDavServer } from '../sync/syncCoordinator';
+import { FolderAccessNeededError, runSyncCycle, testDavServer } from '../sync/syncCoordinator';
+import {
+  folderPermission,
+  isFolderSyncSupported,
+  pickSyncFolder,
+  requestFolderPermission,
+} from '../sync/fileSystemSyncFolder';
+import { loadSyncFolderHandle, saveSyncFolderHandle } from '../sync/syncFolderHandleStore';
 import { exportSnapshot, mergeSnapshot, replaceWithSnapshot } from '../sync/syncSnapshotStore';
 import {
   BackupPreview,
@@ -100,7 +107,11 @@ export interface CadenceUiState {
   googleAccountEmail: string | null;
   currentUserUid: string | null;
   isGoogleSignedIn: boolean;
+  /** Folder sync availability in this browser and for the stored folder. */
+  folderAccess: FolderAccess;
 }
+
+export type FolderAccess = 'unsupported' | 'none' | 'granted' | 'needs-permission';
 
 interface CadenceStoreActions {
   completeOnboarding: (packs: FocusPackKey[]) => void;
@@ -142,6 +153,10 @@ interface CadenceStoreActions {
   triggerTestAlert: (quality: 'SILENT_NOTIFICATION' | 'STANDARD_NOTIFICATION' | 'ALARM') => void;
   selectSyncProvider: (provider: SyncProvider) => void;
   setAutoSyncEnabled: (enabled: boolean) => void;
+  /** Opens the folder picker (call from a click) and starts folder sync. */
+  chooseSyncFolder: () => Promise<void>;
+  /** Asks the browser for access to the stored folder again (call from a click). */
+  reconnectSyncFolder: () => Promise<void>;
   syncNow: (isBackground?: boolean) => Promise<void>;
   signInGoogle: () => Promise<void>;
   signOutGoogle: () => Promise<void>;
@@ -182,6 +197,32 @@ export const CadenceProvider: React.FC<{
   const [googleUser, setGoogleUser] = useState<GoogleUserSummary | null>(() =>
     getCurrentGoogleUser(),
   );
+
+  const [folderAccess, setFolderAccess] = useState<FolderAccess>(() =>
+    isFolderSyncSupported() ? 'none' : 'unsupported',
+  );
+  const folderAccessRef = useRef<FolderAccess>(folderAccess);
+  // Kept in memory so "Allow access" can ask for permission straight from the click.
+  const folderHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
+
+  const refreshFolderAccess = useCallback(async (): Promise<FolderAccess> => {
+    let next: FolderAccess;
+    if (!isFolderSyncSupported()) {
+      next = 'unsupported';
+    } else {
+      const handle = await loadSyncFolderHandle();
+      folderHandleRef.current = handle;
+      if (!handle) next = 'none';
+      else next = (await folderPermission(handle)) === 'granted' ? 'granted' : 'needs-permission';
+    }
+    folderAccessRef.current = next;
+    setFolderAccess(next);
+    return next;
+  }, []);
+
+  useEffect(() => {
+    void refreshFolderAccess();
+  }, [refreshFolderAccess]);
 
   const syncBusyRef = useRef(false);
   const autoSyncTimerRef = useRef<number | null>(null);
@@ -291,6 +332,7 @@ export const CadenceProvider: React.FC<{
         }
       } catch (err) {
         const friendly = err instanceof Error ? err.message : 'Sync failed';
+        if (err instanceof FolderAccessNeededError) void refreshFolderAccess();
         commitDb((prev) => ({
           ...prev,
           settings: {
@@ -307,8 +349,33 @@ export const CadenceProvider: React.FC<{
         syncBusyRef.current = false;
       }
     },
-    [commitDb, showBanner],
+    [commitDb, refreshFolderAccess, showBanner],
   );
+
+  // Folder sync has no change notifications: check the folder when the tab comes back into
+  // view and every minute while it's visible.
+  useEffect(() => {
+    const folderSyncDue = () => {
+      const s = dbRef.current.settings;
+      return (
+        s.syncProvider === 'FOLDER' &&
+        s.autoSyncEnabled &&
+        folderAccessRef.current === 'granted' &&
+        document.visibilityState === 'visible'
+      );
+    };
+    const onVisible = () => {
+      if (folderSyncDue()) void syncNow(true);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    const timer = window.setInterval(onVisible, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      window.clearInterval(timer);
+    };
+  }, [syncNow]);
 
   const scheduleAutoSync = useCallback(() => {
     if (autoSyncTimerRef.current != null) {
@@ -318,6 +385,7 @@ export const CadenceProvider: React.FC<{
       const s = dbRef.current.settings;
       if (!s.autoSyncEnabled || s.syncProvider === 'LOCAL') return;
       if (s.syncProvider === 'GOOGLE_CLOUD' && !getCurrentGoogleUser()) return;
+      if (s.syncProvider === 'FOLDER' && folderAccessRef.current !== 'granted') return;
       void syncNow(true);
     }, 2500);
   }, [syncNow]);
@@ -656,6 +724,12 @@ export const CadenceProvider: React.FC<{
           } else {
             showBanner('Sign in with Google to start Google Cloud sync');
           }
+        } else if (provider === 'FOLDER') {
+          const access = folderAccessRef.current;
+          if (access === 'granted') void syncNow(false);
+          else if (access === 'needs-permission') showBanner('Allow access to your sync folder again to start syncing');
+          else if (access === 'none') showBanner('Choose a folder to start folder sync');
+          else showBanner('Folder sync needs Chrome or Edge on a computer');
         } else if (
           dbRef.current.settings.davServerUrl.trim() ||
           dbRef.current.settings.calDavCollectionUrl.trim()
@@ -668,6 +742,40 @@ export const CadenceProvider: React.FC<{
           ...prev,
           settings: { ...prev.settings, autoSyncEnabled },
         }));
+      },
+      chooseSyncFolder: async () => {
+        let handle: FileSystemDirectoryHandle;
+        try {
+          handle = await pickSyncFolder();
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') return; // picker closed
+          showBanner(err instanceof Error ? err.message : 'Couldn’t open that folder');
+          return;
+        }
+        await saveSyncFolderHandle(handle);
+        commitDb((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            syncProvider: 'FOLDER',
+            syncFolderName: handle.name,
+            // A different folder starts with fresh engine state; the device ID carries over.
+            folderSyncState: null,
+            lastSyncStatus: `${SYNC_PROVIDER_META.FOLDER.label} selected`,
+            lastSyncError: null,
+          },
+        }));
+        if ((await refreshFolderAccess()) === 'granted') await syncNow(false);
+      },
+      reconnectSyncFolder: async () => {
+        const handle = folderHandleRef.current;
+        if (!handle) {
+          showBanner('Choose a folder to start folder sync');
+          return;
+        }
+        await requestFolderPermission(handle).catch(() => 'denied');
+        if ((await refreshFolderAccess()) === 'granted') await syncNow(false);
+        else showBanner(`Cadence still can’t open “${handle.name}”. Choose the folder again.`);
       },
       syncNow,
       signInGoogle: async () => {
@@ -794,7 +902,7 @@ export const CadenceProvider: React.FC<{
       dismissBanner,
       showBanner,
     }),
-    [backupPreview, commitDb, dismissBanner, scheduleAutoSync, showBanner, syncNow],
+    [backupPreview, commitDb, dismissBanner, refreshFolderAccess, scheduleAutoSync, showBanner, syncNow],
   );
 
   // Derived ViewModel UI state
@@ -1011,9 +1119,11 @@ export const CadenceProvider: React.FC<{
       googleAccountEmail: googleUser?.email ?? null,
       currentUserUid: googleUser?.uid ?? null,
       isGoogleSignedIn: googleUser != null,
+      folderAccess,
     };
   }, [
     backupPreview,
+    folderAccess,
     bannerMessage,
     davTestState,
     db,

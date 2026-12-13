@@ -15,6 +15,13 @@ import {
 } from './googleCloudSyncAdapter';
 import { exportSnapshot, mergeSnapshot } from './syncSnapshotStore';
 import {
+  FolderSyncResult,
+  initialFolderSyncState,
+  runFolderSync,
+} from './folderSyncEngine';
+import { FileSystemSyncFolder, folderPermission } from './fileSystemSyncFolder';
+import { loadSyncFolderHandle } from './syncFolderHandleStore';
+import {
   DavConnectionConfig,
   MergeStats,
 } from './syncTypes';
@@ -194,6 +201,10 @@ export async function runSyncCycle(
     };
   }
 
+  if (provider === 'FOLDER') {
+    return runFolderSyncCycle(getLatestDb, now);
+  }
+
   if (provider === 'WEBDAV') {
     const config = buildDavConfig(initialDb);
     const pullRes = await pullWebDavSnapshot(config);
@@ -251,6 +262,79 @@ export async function runSyncCycle(
       ...mergedDb,
       settings: {
         ...mergedDb.settings,
+        lastSyncMillis: now,
+        lastSyncStatus: message,
+        lastSyncError: null,
+      },
+    },
+    message,
+    timestampMillis: now,
+  };
+}
+
+/** Thrown when the browser needs the user to allow access to the sync folder again. */
+export class FolderAccessNeededError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FolderAccessNeededError';
+  }
+}
+
+function formatFolderSyncSummary(result: FolderSyncResult): string {
+  const parts: string[] = [];
+  const n = result.otherDeviceCount;
+  parts.push(n === 0 ? 'No other devices in the folder yet' : n === 1 ? 'Synced with 1 other device' : `Synced with ${n} other devices`);
+  const changes =
+    result.mergeStats.insertedCount + result.mergeStats.updatedCount + result.mergeStats.deletedCount;
+  if (changes > 0) parts.push(`${changes} changes merged`);
+  if (result.archived.length > 0) parts.push(`resolved ${result.archived.length} conflicted copy(ies)`);
+  if (result.skipped.length > 0) {
+    parts.push(`${result.skipped.length} file(s) still syncing or from a newer Cadence`);
+  }
+  if (result.deviceIdChanged) parts.push('this browser now has a new sync ID');
+  return parts.join(' · ');
+}
+
+async function runFolderSyncCycle(
+  getLatestDb: () => CadenceDatabaseState,
+  now: number,
+): Promise<{ nextDb: CadenceDatabaseState; message: string; timestampMillis: number }> {
+  const handle = await loadSyncFolderHandle();
+  if (!handle) {
+    throw new FolderAccessNeededError('Choose a folder to sync with.');
+  }
+  if ((await folderPermission(handle)) !== 'granted') {
+    throw new FolderAccessNeededError(`Allow access to “${handle.name}” again to keep syncing.`);
+  }
+
+  const start = getLatestDb();
+  let workingDb = start;
+  const previous = start.settings.folderSyncState ?? initialFolderSyncState(start.settings.deviceId);
+  const result = await runFolderSync(new FileSystemSyncFolder(handle), previous, {
+    // Same as WebDAV: share settings in the file, but don't apply other devices' settings.
+    exportLocal: () => exportSnapshot(workingDb, true),
+    applyRemote: (snapshot) => {
+      const merged = mergeSnapshot(workingDb, snapshot, false);
+      workingDb = merged.state;
+      return merged.stats;
+    },
+    newDeviceId: () => generateUuid(),
+    nowMillis: () => now,
+  });
+
+  // Edits made while the folder was being read are kept: the merged result is applied to
+  // whatever the latest local state is now.
+  const latest = getLatestDb();
+  const base = latest === start ? workingDb : mergeSnapshot(latest, exportSnapshot(workingDb, false), false).state;
+  const message = formatFolderSyncSummary(result);
+  return {
+    nextDb: {
+      ...base,
+      settings: {
+        ...base.settings,
+        deviceId: result.state.deviceId,
+        folderSyncState: result.state,
+        syncFolderName: handle.name,
         lastSyncMillis: now,
         lastSyncStatus: message,
         lastSyncError: null,

@@ -162,6 +162,10 @@ export const SYNC_PROVIDER_META: Record<SyncProvider, { label: string; subtitle:
     label: 'CalDAV Server',
     subtitle: 'Sync due routines as iCalendar tasks (VTODO)',
   },
+  FOLDER: {
+    label: 'Synced Folder',
+    subtitle: 'Use a folder kept in sync by Dropbox, OneDrive, iCloud Drive, or similar',
+  },
 };
 
 export interface FirebaseWebConfigOverride {
