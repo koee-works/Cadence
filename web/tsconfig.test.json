@@ -25,6 +25,9 @@
     "src/sync/calDavSyncAdapter.ts",
     "src/utils/colorCodec.ts",
     "tests/syncConflictResolver.test.ts",
-    "src/sync/syncConflictResolver.ts"
+    "src/sync/syncConflictResolver.ts",
+    "tests/folderSyncEngine.test.ts",
+    "tests/memorySyncFolder.ts",
+    "src/sync/folderSyncEngine.ts"
   ]
 }

@@ -1,5 +1,7 @@
 # Cadence web app: build with Node, serve the static files with nginx.
-FROM node:22-alpine AS build
+# The build output is static files, so build once on the runner's own CPU and reuse it for
+# every target platform (avoids running npm under emulation for arm64).
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
