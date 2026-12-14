@@ -1,41 +1,96 @@
 import React, { useMemo } from 'react';
 import { Sparkles } from 'lucide-react';
-import { TimeSuggestion, suggestSetTimes } from '../engine/scheduleSuggestions';
+import { TimeSuggestion, suggestForRoutine } from '../engine/scheduleSuggestions';
 import { EventLog, Routine } from '../models/types';
-import { formatMinuteOfDay } from '../utils/timeFormatters';
+import { formatDurationMinutes, formatMinuteOfDay } from '../utils/timeFormatters';
 
-/** Smart schedule suggestions for an At Set Times routine, with their evidence. */
+/** The new value, formatted: a time of day or a duration. */
+export function suggestionTarget(s: TimeSuggestion, use24Hour: boolean): string {
+  return s.kind === 'SET_TIME' || s.kind === 'LOOP_START'
+    ? formatMinuteOfDay(s.toMinutes, use24Hour)
+    : formatDurationMinutes(s.toMinutes);
+}
+
+/** What the card says and its button: the evidence first, then the change. */
+export function suggestionText(
+  s: TimeSuggestion,
+  use24Hour: boolean,
+  parentName: string | null,
+): { lead: string; value: string; rest: string; button: string; note: string } {
+  const to = suggestionTarget(s, use24Hour);
+  const time = (m: number) => formatMinuteOfDay(m, use24Hour);
+  const dur = (m: number) => (m === 0 ? 'no delay' : formatDurationMinutes(m));
+  const base = `Based on ${s.matched} ${s.kind === 'LOOP_START' ? 'days' : s.kind === 'INTERVAL' ? 'gaps between logs' : 'logs'} over ${s.spanDays} days.`;
+  switch (s.kind) {
+    case 'SET_TIME':
+      return {
+        lead: "You've logged this around ",
+        value: to,
+        rest: ` on ${s.around} of the last ${s.matched} times. Move the ${time(s.fromMinutes)} time to ${to}?`,
+        button: `Move to ${to}`,
+        note: `${base} The missed tally starts again from the change.`,
+      };
+    case 'INTERVAL':
+      return {
+        lead: 'Your logs are typically ',
+        value: `${to} apart`,
+        rest: ` (${s.around} of the last ${s.matched}). Change the interval from ${dur(s.fromMinutes)} to ${to}?`,
+        button: `Set to ${to}`,
+        note: base,
+      };
+    case 'LOOP_START':
+      return {
+        lead: 'Your first log of the day is usually around ',
+        value: to,
+        rest: ` (${s.around} of the last ${s.matched} days). Start the loop at ${to} instead of ${time(s.fromMinutes)}?`,
+        button: `Start at ${to}`,
+        note: base,
+      };
+    case 'DELAY':
+      return {
+        lead: "You've usually logged this ",
+        value: `${to} after ${parentName ?? 'its prerequisite'}`,
+        rest: ` (${s.around} of the last ${s.matched}). Change the delay from ${dur(s.fromMinutes)} to ${to}?`,
+        button: `Set to ${to}`,
+        note: base,
+      };
+  }
+}
+
+/** Smart schedule suggestions for a routine, with their evidence. */
 export const ScheduleSuggestionCards: React.FC<{
   routine: Routine;
   logs: EventLog[];
+  parentLogs: EventLog[];
+  parentName: string | null;
   dismissed: Record<string, number>;
+  scheduleEditedAtMillis: number | null;
   nowMillis: number;
   use24Hour: boolean;
   onApply: (s: TimeSuggestion) => void;
   onDismiss: (s: TimeSuggestion) => void;
-}> = ({ routine, logs, dismissed, nowMillis, use24Hour, onApply, onDismiss }) => {
+}> = ({ routine, logs, parentLogs, parentName, dismissed, scheduleEditedAtMillis, nowMillis, use24Hour, onApply, onDismiss }) => {
   const minute = Math.floor(nowMillis / 60_000);
   const suggestions = useMemo(
     () =>
-      routine.ruleType === 'SET_TIMES' && routine.setTimes
-        ? suggestSetTimes(
-            routine.syncUuid,
-            routine.setTimes,
-            routine.createdAtMillis,
-            logs.map((l) => l.loggedAtMillis),
-            minute * 60_000,
+      routine.isActive
+        ? suggestForRoutine({
+            routine,
+            logMillis: logs.map((l) => l.loggedAtMillis),
+            parentLogMillis: parentLogs.map((l) => l.loggedAtMillis),
+            nowMillis: minute * 60_000,
             dismissed,
-          )
+            scheduleEditedAtMillis,
+          })
         : [],
-    [routine, logs, dismissed, minute],
+    [routine, logs, parentLogs, dismissed, scheduleEditedAtMillis, minute],
   );
   if (suggestions.length === 0) return null;
 
   return (
     <>
       {suggestions.map((s) => {
-        const to = formatMinuteOfDay(s.toMinutes, use24Hour);
-        const from = formatMinuteOfDay(s.fromMinutes, use24Hour);
+        const t = suggestionText(s, use24Hour, parentName);
         return (
           <div
             key={s.key}
@@ -48,11 +103,12 @@ export const ScheduleSuggestionCards: React.FC<{
               <Sparkles size={18} color="var(--primary)" style={{ flex: 'none', marginTop: 2 }} />
               <div className="col-gap-8">
                 <span style={{ fontSize: 14 }}>
-                  You&apos;ve logged this around <strong>{to}</strong> on {s.around} of the last {s.matched}{' '}
-                  times. Move the {from} time to {to}?
+                  {t.lead}
+                  <strong>{t.value}</strong>
+                  {t.rest}
                 </span>
                 <span className="muted-text" style={{ fontSize: 12 }}>
-                  Based on {s.matched} logs over {s.spanDays} days. The missed tally starts again from the change.
+                  {t.note}
                 </span>
               </div>
             </div>
@@ -61,7 +117,7 @@ export const ScheduleSuggestionCards: React.FC<{
                 Not Now
               </button>
               <button type="button" className="btn btn-sm btn-primary" onClick={() => onApply(s)}>
-                Move to {to}
+                {t.button}
               </button>
             </div>
           </div>

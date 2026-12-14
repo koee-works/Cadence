@@ -160,6 +160,8 @@ export interface UserSettings {
   folderSyncState: FolderSyncState | null;
   /** Schedule suggestions hidden with "Not now": key → when that ends. This device only. */
   dismissedSuggestions: Record<string, number>;
+  /** When this device last changed each routine's schedule (by sync UUID), for the suggestion cooldown. */
+  scheduleEditedAt: Record<string, number>;
 }
 
 export interface RoutineItemUi {
@@ -269,5 +271,6 @@ export function defaultUserSettings(): UserSettings {
     syncFolderName: '',
     folderSyncState: null,
     dismissedSuggestions: {},
+    scheduleEditedAt: {},
   };
 }
