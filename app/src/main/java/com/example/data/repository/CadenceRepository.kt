@@ -16,6 +16,9 @@ import com.example.data.local.entity.SyncTombstoneEntity
 import com.example.data.local.entity.TagEntity
 import com.example.data.preferences.SettingsDataStore
 import com.example.domain.engine.RoutineScheduleEngine
+import com.example.domain.engine.SetTimesSchedule
+import com.example.domain.engine.evaluateSetTimes
+import com.example.domain.engine.setTimesSchedule
 import com.example.domain.model.FocusPack
 import com.example.notifications.ReminderScheduler
 import com.example.ui.theme.TagPalette
@@ -663,6 +666,7 @@ class CadenceRepository(
                 updatedAtMillis = now,
             ),
         )
+        if (routine.ruleType == ScheduleRuleType.SET_TIMES) refreshSetTimesDue(routine.id)
 
         notifyChanged()
         return triggeredNames
@@ -675,7 +679,8 @@ class CadenceRepository(
         val snoozedUntil = now + snoozeMinutes.coerceAtLeast(1) * 60_000L
         val updated = routine.copy(
             snoozedUntilMillis = snoozedUntil,
-            nextDueAtMillis = snoozedUntil,
+            // At Set Times keeps the slot it's snoozing, so the snooze ends with that slot.
+            nextDueAtMillis = if (routine.ruleType == ScheduleRuleType.SET_TIMES) routine.nextDueAtMillis else snoozedUntil,
             updatedAtMillis = now,
         )
         routineDao.updateRoutine(updated)
@@ -696,8 +701,29 @@ class CadenceRepository(
             resolveOrCreateFallbackProfileId(settings.activeProfileId)
         }
 
+        // At Set Times: changing the schedule restarts the tally; other edits keep it.
+        val previousSchedule = if (routine.id != 0L) routineDao.getRoutineById(routine.id)?.setTimesSchedule() else null
+        val incomingSchedule = if (routine.ruleType == ScheduleRuleType.SET_TIMES) SetTimesSchedule.sanitize(routine.setTimesJson) else null
+        val setTimesJson = incomingSchedule?.let { incoming ->
+            incoming.copy(
+                editedAtMillis = if (previousSchedule != null && !incoming.scheduleDiffers(previousSchedule)) {
+                    previousSchedule.editedAtMillis
+                } else {
+                    now
+                },
+                tallyResetAtMillis = previousSchedule?.tallyResetAtMillis,
+            ).toJson().toString()
+        } ?: routine.setTimesJson
+        // A rule we can't run without a schedule falls back to On-Demand.
+        val ruleType = if (routine.ruleType == ScheduleRuleType.SET_TIMES && incomingSchedule == null) {
+            ScheduleRuleType.MANUAL_ONLY
+        } else {
+            routine.ruleType
+        }
+
         val computedNextDue = when {
             !routine.isActive -> null
+            ruleType == ScheduleRuleType.SET_TIMES -> null // set by refreshSetTimesDue below
             routine.id == 0L && startTimerImmediately -> {
                 RoutineScheduleEngine.computeInitialNextDue(routine, now)
             }
@@ -719,6 +745,8 @@ class CadenceRepository(
 
         val entityToSave = routine.copy(
             profileId = targetProfileId,
+            ruleType = ruleType,
+            setTimesJson = setTimesJson,
             nextDueAtMillis = computedNextDue,
             snoozedUntilMillis = null,
             updatedAtMillis = now,
@@ -734,6 +762,7 @@ class CadenceRepository(
         routineDao.setRoutineTags(savedId, tagIds)
         val savedEntity = entityToSave.copy(id = savedId)
         reminderScheduler.scheduleForRoutine(savedEntity, settings)
+        if (ruleType == ScheduleRuleType.SET_TIMES) refreshSetTimesDue(savedId, force = true)
         notifyChanged()
         return savedId
     }
@@ -758,6 +787,7 @@ class CadenceRepository(
         )
         routineDao.updateRoutine(updated)
         reminderScheduler.scheduleForRoutine(updated, settings)
+        if (updated.ruleType == ScheduleRuleType.SET_TIMES) refreshSetTimesDue(routineId, force = true)
         notifyChanged()
     }
 
@@ -855,6 +885,7 @@ class CadenceRepository(
             }
         }
 
+        refreshSetTimesDue(routineId)
         val routine = routineDao.getRoutineById(routineId) ?: return emptyList()
         val settings = settingsDataStore.settingsFlow.first()
         val latestLog = routineLogs.lastOrNull() ?: return emptyList()
@@ -922,10 +953,69 @@ class CadenceRepository(
             )
         }
         eventLogDao.deleteLogById(logId)
+        existing?.routineId?.let { refreshSetTimesDue(it) }
+        notifyChanged()
+    }
+
+    /**
+     * Brings At Set Times routines' nextDueAtMillis up to date with their logs: the current
+     * slot's time, or null once a one-off schedule has finished. Missed slots move the routine
+     * on without any change, so this also runs from reminders, on boot and when the app opens.
+     * [routineId] null means every such routine. [force] reschedules the reminder even when the
+     * due time didn't change.
+     */
+    suspend fun refreshSetTimesDue(
+        routineId: Long? = null,
+        nowMillis: Long = System.currentTimeMillis(),
+        force: Boolean = false,
+    ) {
+        val all = if (routineId != null) {
+            listOfNotNull(routineDao.getRoutineById(routineId))
+        } else {
+            routineDao.getAllRoutines()
+        }
+        val candidates = all.filter { it.ruleType == ScheduleRuleType.SET_TIMES }
+        if (candidates.isEmpty()) return
+        val settings = settingsDataStore.settingsFlow.first()
+        for (routine in candidates) {
+            val due = if (routine.isActive) {
+                val logs = eventLogDao.getLogsForRoutineAsc(routine.id).map { it.loggedAtMillis }
+                routine.evaluateSetTimes(logs, nowMillis)?.current?.atMillis
+            } else {
+                null
+            }
+            if (due == routine.nextDueAtMillis && !force) continue
+            // A snooze ends once the slot it was for is over.
+            val updated = if (due == routine.nextDueAtMillis) {
+                routine
+            } else {
+                routine.copy(nextDueAtMillis = due, snoozedUntilMillis = null)
+            }
+            if (updated !== routine) routineDao.updateRoutine(updated)
+            reminderScheduler.scheduleForRoutine(updated, settings)
+        }
+    }
+
+    fun scheduleSetTimesAdvance(routine: RoutineEntity, slotMillis: Long) =
+        reminderScheduler.scheduleSetTimesAdvance(routine, slotMillis)
+
+    /** "Reset tally": stop counting missed slots before now. */
+    suspend fun resetSetTimesTally(routineId: Long) {
+        val routine = routineDao.getRoutineById(routineId) ?: return
+        val schedule = routine.setTimesSchedule() ?: return
+        val now = System.currentTimeMillis()
+        routineDao.updateRoutine(
+            routine.copy(
+                setTimesJson = schedule.copy(tallyResetAtMillis = now).toJson().toString(),
+                updatedAtMillis = now,
+            ),
+        )
+        refreshSetTimesDue(routineId, now)
         notifyChanged()
     }
 
     suspend fun rescheduleAllReminders() {
+        refreshSetTimesDue()
         val settings = settingsDataStore.settingsFlow.first()
         val pending = routineDao.getRoutinesWithPendingReminders()
         for (routine in pending) {

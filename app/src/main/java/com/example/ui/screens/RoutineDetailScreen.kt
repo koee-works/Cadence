@@ -60,6 +60,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.domain.engine.setTimesSchedule
+import com.example.ui.components.SetTimesPanel
 import com.example.R
 import com.example.data.local.entity.AlertQuality
 import com.example.data.local.entity.EventLogEntity
@@ -89,6 +91,7 @@ fun RoutineDetailScreen(
     onSnoozeRoutine: (Long) -> Unit,
     onToggleActive: (Long, Boolean) -> Unit,
     onDeleteRoutine: (Long) -> Unit,
+    onResetSetTimesTally: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val item = uiState.routines.firstOrNull { it.routine.id == routineId }
@@ -270,6 +273,31 @@ fun RoutineDetailScreen(
                                             Icon(Icons.Rounded.Snooze, contentDescription = null, modifier = Modifier.size(18.dp))
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    // At Set Times: today's slots and the missed tally
+                    val setTimesSchedule = routine.setTimesSchedule()
+                    val setTimesStatus = item.setTimesStatus
+                    if (setTimesSchedule != null && setTimesStatus != null) {
+                        item {
+                            val extended = LocalCadenceColors.current
+                            Surface(
+                                shape = MaterialTheme.shapes.large,
+                                color = extended.cardSurface,
+                                border = BorderStroke(1.dp, extended.cardBorder),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    SetTimesPanel(
+                                        schedule = setTimesSchedule,
+                                        status = setTimesStatus,
+                                        nowMillis = uiState.nowMillis,
+                                        use24Hour = uiState.settings.use24HourFormat,
+                                        onResetTally = { onResetSetTimesTally(routine.id) },
+                                    )
                                 }
                             }
                         }

@@ -347,6 +347,7 @@ class SyncCoordinator(
                     iconKey = item.iconKey ?: "schedule",
                     colorArgb = item.colorArgb ?: TagPalette[0].value.toLong(),
                     ruleType = item.ruleType ?: ScheduleRuleType.AFTER_COMPLETION,
+                    setTimesJson = item.setTimes?.toJson()?.toString(),
                     intervalMinutes = (item.intervalMinutes ?: 180).coerceAtLeast(1),
                     alertQuality = item.alertQuality ?: AlertQuality.STANDARD_NOTIFICATION,
                     isActive = item.isActive ?: (item.status != "CANCELLED"),

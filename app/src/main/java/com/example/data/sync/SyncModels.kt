@@ -1,5 +1,6 @@
 package com.example.data.sync
 
+import com.example.domain.engine.SetTimesSchedule
 import com.example.data.local.entity.AlertQuality
 import com.example.data.local.entity.ScheduleRuleType
 import com.example.data.local.entity.SyncEntityType
@@ -109,6 +110,8 @@ data class SyncRoutineRecord(
     val tagSyncUuids: List<String> = emptyList(),
     val createdAtMillis: Long,
     val updatedAtMillis: Long,
+    /** The schedule for SET_TIMES routines. */
+    val setTimes: SetTimesSchedule? = null,
 )
 
 data class SyncEventLogRecord(
@@ -147,7 +150,13 @@ data class CadenceSyncSnapshot(
     val tombstones: List<SyncTombstoneRecord> = emptyList(),
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        // 2: routines can use SET_TIMES and carry `setTimes`. Exports say 2 only when a routine
+        // uses it; older apps skip those files instead of dropping the schedule.
+        const val CURRENT_SCHEMA_VERSION = 2
+
+        /** The schema a snapshot needs: 2 once a routine uses At Set Times, else 1. */
+        fun schemaFor(routines: List<SyncRoutineRecord>): Int =
+            if (routines.any { it.ruleType == ScheduleRuleType.SET_TIMES }) CURRENT_SCHEMA_VERSION else 1
     }
 }
 

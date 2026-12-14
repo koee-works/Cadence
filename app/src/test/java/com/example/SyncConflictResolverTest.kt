@@ -220,7 +220,7 @@ class SyncConflictResolverTest {
         val resolution = SyncConflictResolver.resolveSyncConflicts(
             listOf(
                 file(canonical, snapshot("phone", 100, routines = listOf(routine("r1", "Phone", 10)))),
-                file("cadence-sync (1).json", snapshot("future", 200, routines = listOf(routine("r2", "Future", 20)), schemaVersion = 2)),
+                file("cadence-sync (1).json", snapshot("future", 200, routines = listOf(routine("r2", "Future", 20)), schemaVersion = 3)),
             ),
             canonical,
             "resolver",

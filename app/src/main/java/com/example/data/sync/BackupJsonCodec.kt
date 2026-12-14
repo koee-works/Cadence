@@ -1,5 +1,6 @@
 package com.example.data.sync
 
+import com.example.domain.engine.SetTimesSchedule
 import com.example.data.local.entity.AlertQuality
 import com.example.data.local.entity.ScheduleRuleType
 import com.example.data.local.entity.SyncEntityType
@@ -104,6 +105,7 @@ object BackupJsonCodec {
                                 put("iconKey", r.iconKey)
                                 put("colorArgb", r.colorArgb)
                                 put("ruleType", r.ruleType.name)
+                                r.setTimes?.let { put("setTimes", it.toJson()) }
                                 put("intervalMinutes", r.intervalMinutes)
                                 put("loopWindowStartMinutes", r.loopWindowStartMinutes)
                                 put("loopWindowEndMinutes", r.loopWindowEndMinutes)
@@ -289,9 +291,12 @@ object BackupJsonCodec {
                         if (tid.isNotBlank()) add(tid)
                     }
                 }
-                val ruleType = ScheduleRuleType.entries.firstOrNull {
-                    it.name == o.optString("ruleType")
-                } ?: ScheduleRuleType.AFTER_COMPLETION
+                val setTimes = SetTimesSchedule.sanitize(o.optJSONObject("setTimes"))
+                val ruleType = (
+                    ScheduleRuleType.entries.firstOrNull { it.name == o.optString("ruleType") }
+                        ?: ScheduleRuleType.AFTER_COMPLETION
+                    // A rule we can't run without its schedule falls back to On-Demand.
+                    ).let { if (it == ScheduleRuleType.SET_TIMES && setTimes == null) ScheduleRuleType.MANUAL_ONLY else it }
                 val alertQuality = AlertQuality.entries.firstOrNull {
                     it.name == o.optString("alertQuality")
                 } ?: AlertQuality.STANDARD_NOTIFICATION
@@ -321,6 +326,7 @@ object BackupJsonCodec {
                         tagSyncUuids = tagSyncUuids,
                         createdAtMillis = o.optLong("createdAtMillis", 0L),
                         updatedAtMillis = o.optLong("updatedAtMillis", 0L),
+                        setTimes = setTimes,
                     ),
                 )
             }

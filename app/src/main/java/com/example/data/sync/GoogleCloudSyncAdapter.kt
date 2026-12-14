@@ -1,5 +1,6 @@
 package com.example.data.sync
 
+import com.example.domain.engine.SetTimesSchedule
 import android.app.Activity
 import android.content.Context
 import android.util.Log
@@ -603,7 +604,7 @@ class GoogleCloudSyncAdapter(
                             "createdAt" to FieldValue.serverTimestamp(),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         ).filterValues { it != null }
-                        ref.set(payload).await()
+                        ref.set(payload + setTimesField(r)).await()
                     } else {
                         val updatePayload = mutableMapOf<String, Any>(
                             "updatedByUid" to uid,
@@ -630,7 +631,7 @@ class GoogleCloudSyncAdapter(
                             "updatedAtMillis" to r.updatedAtMillis.coerceAtLeast(0L),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
-                        ref.update(updatePayload).await()
+                        ref.update(updatePayload + setTimesField(r)).await()
                     }
                 } else if (remote == null) {
                     val payload = mapOf(
@@ -661,7 +662,7 @@ class GoogleCloudSyncAdapter(
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ).filterValues { it != null }
-                    ref.set(payload).await()
+                    ref.set(payload + setTimesField(r)).await()
                 } else {
                     val updatePayload = mutableMapOf<String, Any>(
                         "profileSyncUuid" to r.profileSyncUuid,
@@ -687,7 +688,7 @@ class GoogleCloudSyncAdapter(
                         "updatedAtMillis" to r.updatedAtMillis.coerceAtLeast(0L),
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
-                    ref.update(updatePayload).await()
+                    ref.update(updatePayload + setTimesField(r)).await()
                 }
                 pushedCount++
             }
@@ -1226,6 +1227,13 @@ class GoogleCloudSyncAdapter(
         )
     }
 
+    /** Only SET_TIMES routines carry the key, so other routines still sync under older rules. */
+    private fun setTimesField(r: SyncRoutineRecord): Map<String, Any> {
+        val schedule = r.setTimes ?: return emptyMap()
+        if (r.ruleType != ScheduleRuleType.SET_TIMES) return emptyMap()
+        return mapOf("setTimes" to schedule.toMap())
+    }
+
     private fun parseRoutineDoc(doc: DocumentSnapshot): SyncRoutineRecord? {
         val data = doc.data ?: return null
         val syncUuid = (data["syncUuid"] as? String)?.takeIf { it.isNotBlank() } ?: doc.id
@@ -1234,6 +1242,7 @@ class GoogleCloudSyncAdapter(
         val rawRule = data["ruleType"] as? String
         val rawAlert = data["alertQuality"] as? String
         val rawTags = (data["tagSyncUuids"] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+        val setTimes = SetTimesSchedule.sanitize(data["setTimes"])
         return SyncRoutineRecord(
             syncUuid = syncUuid,
             profileSyncUuid = profileSyncUuid,
@@ -1241,8 +1250,10 @@ class GoogleCloudSyncAdapter(
             notes = (data["notes"] as? String) ?: "",
             iconKey = (data["iconKey"] as? String) ?: "schedule",
             colorArgb = (data["colorArgb"] as? Number)?.toLong() ?: 4281031502L,
-            ruleType = ScheduleRuleType.entries.firstOrNull { it.name == rawRule }
-                ?: ScheduleRuleType.AFTER_COMPLETION,
+            ruleType = (ScheduleRuleType.entries.firstOrNull { it.name == rawRule } ?: ScheduleRuleType.AFTER_COMPLETION)
+                // A rule we can't run without its schedule falls back to On-Demand.
+                .let { if (it == ScheduleRuleType.SET_TIMES && setTimes == null) ScheduleRuleType.MANUAL_ONLY else it },
+            setTimes = setTimes,
             intervalMinutes = ((data["intervalMinutes"] as? Number)?.toInt() ?: 180).coerceAtLeast(1),
             loopWindowStartMinutes = ((data["loopWindowStartMinutes"] as? Number)?.toInt() ?: (7 * 60))
                 .coerceIn(0, 1439),

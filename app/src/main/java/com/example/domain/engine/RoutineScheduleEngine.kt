@@ -40,6 +40,8 @@ object RoutineScheduleEngine {
                 null
             }
             ScheduleRuleType.MANUAL_ONLY -> null
+            // Needs the routine's logs: CadenceRepository.refreshSetTimesDue works it out.
+            ScheduleRuleType.SET_TIMES -> null
         }
     }
 
@@ -62,6 +64,7 @@ object RoutineScheduleEngine {
             }
             ScheduleRuleType.AFTER_DEPENDENCY -> null
             ScheduleRuleType.MANUAL_ONLY -> null
+            ScheduleRuleType.SET_TIMES -> routine.setTimesSchedule()?.let { SetTimesEngine.nextSlotAfter(it, nowMillis) }
         }
     }
 

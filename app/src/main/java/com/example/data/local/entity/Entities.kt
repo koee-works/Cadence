@@ -15,6 +15,8 @@ enum class ScheduleRuleType {
     DAILY_LOOP,
     AFTER_DEPENDENCY,
     MANUAL_ONLY,
+    /** Due at chosen times on chosen days; the schedule is in [RoutineEntity.setTimesJson]. */
+    SET_TIMES,
 }
 
 enum class AlertQuality {
@@ -131,6 +133,8 @@ data class RoutineEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
     val syncUuid: String = UUID.randomUUID().toString(),
     val updatedAtMillis: Long = System.currentTimeMillis(),
+    /** At Set Times schedule as JSON (SetTimesSchedule.toJson), when ruleType is SET_TIMES. */
+    val setTimesJson: String? = null,
 )
 
 @Entity(

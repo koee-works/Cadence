@@ -28,6 +28,8 @@ import com.example.data.sync.SyncProvider
 import com.example.data.sync.safeFirebaseAuthStateFlow
 import com.example.domain.engine.RoutineScheduleEngine
 import com.example.domain.engine.RoutineUrgency
+import com.example.domain.engine.SetTimesStatus
+import com.example.domain.engine.evaluateSetTimes
 import com.example.domain.model.FocusPack
 import com.example.ui.theme.ThemePreference
 import com.example.ui.util.TimeFormatters
@@ -60,6 +62,8 @@ data class RoutineItemUi(
     val progressFraction: Float,
     val effectiveDueMillis: Long?,
     val todayCount: Int,
+    /** Slots, missed tally and the current slot, for At Set Times routines. */
+    val setTimesStatus: SetTimesStatus? = null,
 ) {
     val isActiveTimer: Boolean
         get() = routine.isActive && effectiveDueMillis != null
@@ -130,6 +134,11 @@ class CadenceViewModel(
             emit(System.currentTimeMillis())
             delay(1_000L)
         }
+    }
+
+    init {
+        // At Set Times routines may have missed slots while the app was closed.
+        viewModelScope.launch { repository.refreshSetTimesDue() }
     }
 
     private val dayLogsFlow = selectedDayOffset.flatMapLatest { offset ->
@@ -265,12 +274,29 @@ class CadenceViewModel(
             .groupingBy { it.routineId!! }
             .eachCount()
 
+        val logsByRoutine = scopedAllLogs
+            .filter { it.routineId != null }
+            .groupBy({ it.routineId!! }, { it.loggedAtMillis })
+
         val routineItems = scopedRoutines.map { relation ->
-            val routine = relation.routine
+            val stored = relation.routine
+            val setTimesStatus = stored.evaluateSetTimes(logsByRoutine[stored.id].orEmpty(), nowMillis)
+            // The stored due time catches up on each change and at slot deadlines; show the
+            // live slot meanwhile.
+            val routine = if (setTimesStatus != null && stored.isActive) {
+                val due = setTimesStatus.current?.atMillis
+                stored.copy(
+                    nextDueAtMillis = due,
+                    snoozedUntilMillis = stored.snoozedUntilMillis.takeIf { due == stored.nextDueAtMillis },
+                )
+            } else {
+                stored
+            }
             val urgency = RoutineScheduleEngine.evaluateUrgency(routine, nowMillis)
             val progress = RoutineScheduleEngine.computeProgressFraction(routine, nowMillis)
             val effectiveDue = routine.snoozedUntilMillis ?: routine.nextDueAtMillis
             RoutineItemUi(
+                setTimesStatus = setTimesStatus,
                 routine = routine,
                 tags = relation.tags,
                 dependsOnRoutine = routine.dependsOnRoutineId?.let { routineById[it] },
@@ -520,6 +546,7 @@ class CadenceViewModel(
         customReminderText: String,
         tagIds: List<Long>,
         startTimerImmediately: Boolean,
+        setTimesJson: String?,
     ) {
         viewModelScope.launch {
             val existing = existingId?.let { repository.getRoutineById(it) }
@@ -543,9 +570,17 @@ class CadenceViewModel(
                 alertQuality = alertQuality,
                 reminderOffsetMinutes = reminderOffsetMinutes.coerceAtLeast(0),
                 customReminderText = customReminderText.trim(),
+                setTimesJson = if (ruleType == ScheduleRuleType.SET_TIMES) setTimesJson else existing?.setTimesJson,
             )
             repository.saveRoutine(entity, tagIds, startTimerImmediately)
             bannerMessage.value = if (existingId == null) "Created ${entity.name}" else "Updated ${entity.name}"
+        }
+    }
+
+    fun resetSetTimesTally(routineId: Long) {
+        viewModelScope.launch {
+            repository.resetSetTimesTally(routineId)
+            bannerMessage.value = "Missed tally reset"
         }
     }
 
