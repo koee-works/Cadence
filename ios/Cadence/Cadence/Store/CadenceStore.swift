@@ -159,6 +159,7 @@ final class CadenceStore {
         isShared: Bool,
         ownerUid: String?,
         inviteCode: String?,
+        inviteExpiresAtMillis: Int64? = nil,
         memberUids: [String],
         memberNames: [String: String],
         updatedAtMillis: Int64
@@ -167,6 +168,7 @@ final class CadenceStore {
         profile.isShared = isShared
         profile.ownerUid = ownerUid
         profile.inviteCode = inviteCode
+        profile.inviteExpiresAtMillis = inviteExpiresAtMillis
         profile.memberUidsCsv = SharedProfileCodec.encodeMemberUids(memberUids)
         profile.memberNamesJson = SharedProfileCodec.encodeMemberNames(memberNames)
         profile.updatedAtMillis = updatedAtMillis

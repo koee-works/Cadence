@@ -26,6 +26,7 @@ import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.Timestamp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -411,12 +412,12 @@ class GoogleCloudSyncAdapter(
                     val memberNames = p.memberNames.toMutableMap().apply {
                         put(uid, displayName)
                     }
-                    val code = normalizeInviteCode(p.inviteCode ?: "") ?: generateInviteCode()
                     if (remote == null || !remote.isShared) {
+                        // Recreating a missing shared profile: no invite until the owner creates one.
                         val payload = mapOf(
                             "syncUuid" to p.syncUuid,
                             "ownerUid" to owner,
-                            "inviteCode" to code,
+                            "inviteCode" to "",
                             "memberUids" to members,
                             "memberNames" to memberNames,
                             "name" to cleanName,
@@ -430,19 +431,19 @@ class GoogleCloudSyncAdapter(
                         ).filterValues { it != null }
                         sharedRef.set(payload).await()
                     } else {
+                        // Members and the invite code are managed by joining, leaving, and the
+                        // owner's invite actions. Sending this device's copies here could undo
+                        // someone else's join or bring back a used code, so only details and
+                        // this person's name are sent.
                         val updatePayload = mutableMapOf<String, Any>(
                             "name" to cleanName,
                             "iconKey" to cleanIcon,
                             "colorArgb" to p.colorArgb,
                             "packKey" to (p.packKey?.take(64)?.takeIf { it.isNotBlank() } ?: FieldValue.delete()),
-                            "memberNames" to memberNames,
+                            "memberNames.$uid" to displayName,
                             "updatedAtMillis" to p.updatedAtMillis.coerceAtLeast(0L),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
-                        if (remote.ownerUid == uid) {
-                            updatePayload["inviteCode"] = code
-                            updatePayload["memberUids"] = members
-                        }
                         sharedRef.update(updatePayload).await()
                     }
                 } else {
@@ -935,92 +936,84 @@ class GoogleCloudSyncAdapter(
             val uid = requireUserId()
             val displayName = currentDisplayName()
             val now = System.currentTimeMillis()
-            val existingCode = normalizeInviteCode(profile.inviteCode ?: "")
-            val newCode = if (regenerateCode || existingCode == null) generateInviteCode() else existingCode
             val cleanName = profile.name.trim().take(120).ifBlank { "Shared Profile" }
             val cleanIcon = profile.iconKey.trim().take(64).ifBlank { "schedule" }
-            val ownerUid = profile.ownerUid?.takeIf { it.isNotBlank() } ?: uid
-            val members = (profile.memberUids + ownerUid + uid).distinct().take(20)
-            val memberNames = profile.memberNames.toMutableMap().apply {
-                put(uid, displayName)
-            }
+            val packKey = profile.packKey?.take(64)?.takeIf { it.isNotBlank() }
+            val nextUpdatedMillis = maxOf(profile.updatedAtMillis, now)
 
             val sharedRef = db.collection("sharedProfiles").document(profile.syncUuid)
             docPath = sharedRef.path
-            val existingSharedDoc = sharedRef.get().await()
-            val serverMembers = (existingSharedDoc.get("memberUids") as? List<*>)
-                ?.mapNotNull { it?.toString()?.takeIf(String::isNotBlank) }
-                .orEmpty()
-            val serverMemberNames = (existingSharedDoc.get("memberNames") as? Map<*, *>)
-                ?.entries
-                ?.mapNotNull { (k, v) ->
-                    val key = k?.toString()?.takeIf { it.isNotBlank() }
-                    val value = v?.toString()?.takeIf { it.isNotBlank() }
-                    if (key != null && value != null) key to value else null
-                }?.toMap().orEmpty()
-            val combinedMembers = (members + serverMembers).distinct().take(20)
-            val combinedMemberNames = serverMemberNames.toMutableMap().apply {
-                putAll(memberNames)
-            }
-            if (!existingSharedDoc.exists()) {
+            val existingSnap = sharedRef.get().await()
+            val existing = if (existingSnap.exists()) parseSharedProfileDoc(existingSnap) else null
+            val ownerUid = existing?.ownerUid?.takeIf { it.isNotBlank() }
+                ?: profile.ownerUid?.takeIf { it.isNotBlank() }
+                ?: uid
+            val isOwner = ownerUid == uid
+
+            // Keep the current code while it still works; otherwise (or when asked) issue a new one.
+            val currentCode = InviteCodes.normalize(existing?.inviteCode)
+            val currentStillValid = currentCode != null && (existing?.inviteExpiresAtMillis ?: 0L) > now
+            val issueNewCode = isOwner && (regenerateCode || !currentStillValid)
+            val code = if (issueNewCode) InviteCodes.generate() else currentCode
+            val expiresAtMillis = if (issueNewCode) now + InviteCodes.LIFETIME_MILLIS else existing?.inviteExpiresAtMillis
+
+            val memberUids = existing?.memberUids?.takeIf { it.isNotEmpty() } ?: listOf(ownerUid, uid).distinct()
+            val memberNames = (existing?.memberNames ?: emptyMap()) + (uid to displayName)
+
+            if (existing == null) {
                 val payload = mapOf(
                     "syncUuid" to profile.syncUuid,
                     "ownerUid" to ownerUid,
-                    "inviteCode" to newCode,
-                    "memberUids" to combinedMembers,
-                    "memberNames" to combinedMemberNames,
+                    "inviteCode" to (code ?: ""),
+                    "inviteExpiresAtMillis" to expiresAtMillis,
+                    "memberUids" to memberUids,
+                    "memberNames" to memberNames,
                     "name" to cleanName,
                     "iconKey" to cleanIcon,
                     "colorArgb" to profile.colorArgb,
-                    "packKey" to profile.packKey?.take(64)?.takeIf { it.isNotBlank() },
+                    "packKey" to packKey,
                     "createdAtMillis" to profile.createdAtMillis.coerceAtLeast(0L),
-                    "updatedAtMillis" to maxOf(profile.updatedAtMillis, now),
+                    "updatedAtMillis" to nextUpdatedMillis,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ).filterValues { it != null }
                 sharedRef.set(payload).await()
-            } else if (existingSharedDoc.getString("ownerUid") == uid) {
-                val updatePayload = mutableMapOf<String, Any>(
-                    "name" to cleanName,
-                    "iconKey" to cleanIcon,
-                    "colorArgb" to profile.colorArgb,
-                    "packKey" to (profile.packKey?.take(64)?.takeIf { it.isNotBlank() } ?: FieldValue.delete()),
-                    "inviteCode" to newCode,
-                    "memberUids" to combinedMembers,
-                    "memberNames" to combinedMemberNames,
-                    "updatedAtMillis" to maxOf(profile.updatedAtMillis, now),
-                    "updatedAt" to FieldValue.serverTimestamp(),
-                )
-                sharedRef.update(updatePayload).await()
+            } else if (isOwner) {
+                // Members aren't sent: joins happen on the server and this copy may be out of date.
+                sharedRef.update(
+                    mapOf(
+                        "name" to cleanName,
+                        "iconKey" to cleanIcon,
+                        "colorArgb" to profile.colorArgb,
+                        "packKey" to (packKey ?: FieldValue.delete()),
+                        "inviteCode" to (code ?: ""),
+                        "inviteExpiresAtMillis" to (expiresAtMillis ?: FieldValue.delete()),
+                        "memberNames.$uid" to displayName,
+                        "updatedAtMillis" to nextUpdatedMillis,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
             }
 
-            // Upsert /profileInvites/{newCode} and retire old invite code if rotated
-            if (regenerateCode && existingCode != null && existingCode != newCode) {
-                try {
-                    db.collection("profileInvites").document(existingCode).delete().await()
-                } catch (_: Exception) {
+            if (issueNewCode && code != null) {
+                if (currentCode != null && currentCode != code) {
+                    try {
+                        db.collection("profileInvites").document(currentCode).delete().await()
+                    } catch (_: Exception) {
+                        // Already gone, or a pre-keycard invite: it can't be used either way.
+                    }
                 }
-            }
-            val inviteRef = db.collection("profileInvites").document(newCode)
-            docPath = inviteRef.path
-            val inviteSnap = inviteRef.get().await()
-            if (!inviteSnap.exists()) {
+                val inviteRef = db.collection("profileInvites").document(code)
+                docPath = inviteRef.path
                 inviteRef.set(
                     mapOf(
-                        "inviteCode" to newCode,
+                        "inviteCode" to code,
                         "profileSyncUuid" to profile.syncUuid,
                         "profileName" to cleanName,
                         "ownerUid" to ownerUid,
                         "ownerName" to displayName,
+                        "expiresAt" to Timestamp(java.util.Date(now + InviteCodes.LIFETIME_MILLIS)),
                         "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp(),
-                    ),
-                ).await()
-            } else {
-                inviteRef.update(
-                    mapOf(
-                        "profileName" to cleanName,
-                        "ownerName" to displayName,
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ),
                 ).await()
@@ -1029,10 +1022,11 @@ class GoogleCloudSyncAdapter(
             val updatedRecord = profile.copy(
                 isShared = true,
                 ownerUid = ownerUid,
-                inviteCode = newCode,
-                memberUids = combinedMembers,
-                memberNames = combinedMemberNames,
-                updatedAtMillis = maxOf(profile.updatedAtMillis, now),
+                inviteCode = if (isOwner) code else existing?.inviteCode,
+                inviteExpiresAtMillis = if (isOwner) expiresAtMillis else existing?.inviteExpiresAtMillis,
+                memberUids = memberUids,
+                memberNames = memberNames,
+                updatedAtMillis = nextUpdatedMillis,
             )
 
             // Push all items inside this profile to /sharedProfiles/{uuid}/...
@@ -1066,39 +1060,72 @@ class GoogleCloudSyncAdapter(
     }
 
     suspend fun joinSharedProfileByCode(rawCode: String): Result<SyncProfileRecord> {
-        var docPath = "profileInvites/$rawCode"
+        var docPath = "profileInvites"
         return try {
             val uid = requireUserId()
             val displayName = currentDisplayName()
-            val code = normalizeInviteCode(rawCode)
-                ?: return Result.failure(IllegalArgumentException("Enter an 8-character code like H7K9-M2PQ."))
-
-            docPath = "profileInvites/$code"
-            val inviteSnap = db.collection("profileInvites").document(code).get().await()
-            if (!inviteSnap.exists()) {
-                return Result.failure(IllegalArgumentException("Invite code $code was not found or expired."))
+            val code = when (val parsed = InviteCodes.parse(rawCode)) {
+                is InviteCodes.Parsed.Valid -> parsed.code
+                InviteCodes.Parsed.WrongLength -> return Result.failure(IllegalArgumentException(InviteCodes.LENGTH_MESSAGE))
+                InviteCodes.Parsed.Typo -> return Result.failure(IllegalArgumentException(InviteCodes.TYPO_MESSAGE))
             }
-            val profileSyncUuid = inviteSnap.getString("profileSyncUuid")?.takeIf { it.isNotBlank() }
-                ?: return Result.failure(IllegalStateException("Invite record is missing profile reference."))
 
-            docPath = "sharedProfiles/$profileSyncUuid"
+            val inviteRef = db.collection("profileInvites").document(code)
+            docPath = inviteRef.path
+            val invite = inviteRef.get().await()
+            if (!invite.exists()) {
+                return Result.failure(
+                    IllegalArgumentException("This code isn’t active. It may have been replaced by a newer one, so ask for a new code."),
+                )
+            }
+            val usedBy = invite.getString("usedByUid")
+            if (usedBy != null) {
+                return Result.failure(
+                    IllegalArgumentException(
+                        if (usedBy == uid) "You’ve already joined with this code." else "This code has already been used. Ask for a new one.",
+                    ),
+                )
+            }
+            val expiresAt = invite.getTimestamp("expiresAt")?.toDate()?.time ?: 0L
+            if (expiresAt <= System.currentTimeMillis()) {
+                return Result.failure(IllegalArgumentException("This code has expired. Ask for a new one."))
+            }
+            val profileSyncUuid = invite.getString("profileSyncUuid")?.takeIf { it.isNotBlank() }
+                ?: return Result.failure(IllegalStateException("This invite is missing its profile. Ask for a new code."))
+
+            // Add yourself and use the code up in one write: the rules require both together.
             val sharedRef = db.collection("sharedProfiles").document(profileSyncUuid)
-            // Join atomically first so /sharedProfiles/{id} get stays strictly member-only.
-            sharedRef.update(
-                FieldPath.of("memberUids"),
-                FieldValue.arrayUnion(uid),
-                FieldPath.of("memberNames", uid),
-                displayName,
-                FieldPath.of("updatedAt"),
-                FieldValue.serverTimestamp(),
-            ).await()
+            docPath = sharedRef.path
+            val batch = db.batch()
+            batch.update(
+                sharedRef,
+                mapOf(
+                    "memberUids" to FieldValue.arrayUnion(uid),
+                    "memberNames.$uid" to displayName,
+                    "inviteCode" to "",
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.update(
+                inviteRef,
+                mapOf(
+                    "usedByUid" to uid,
+                    "usedAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            try {
+                batch.commit().await()
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                    return Result.failure(IllegalStateException("This code can’t be used anymore. Ask for a new one."))
+                }
+                throw e
+            }
 
             val sharedSnap = sharedRef.get().await()
-            if (!sharedSnap.exists()) {
-                return Result.failure(IllegalStateException("This shared profile no longer exists."))
-            }
-            val parsed = parseSharedProfileDoc(sharedSnap)
-                ?: return Result.failure(IllegalStateException("Unable to read shared profile details."))
+            val parsed = (if (sharedSnap.exists()) parseSharedProfileDoc(sharedSnap) else null)
+                ?: return Result.failure(IllegalStateException("Joined, but the shared profile couldn’t be read yet. Try syncing again."))
             Result.success(parsed)
         } catch (e: CancellationException) {
             throw e
@@ -1177,7 +1204,8 @@ class GoogleCloudSyncAdapter(
             updatedAtMillis = (data["updatedAtMillis"] as? Number)?.toLong() ?: 0L,
             isShared = true,
             ownerUid = data["ownerUid"] as? String,
-            inviteCode = data["inviteCode"] as? String,
+            inviteCode = (data["inviteCode"] as? String)?.takeIf { it.isNotBlank() },
+            inviteExpiresAtMillis = (data["inviteExpiresAtMillis"] as? Number)?.toLong(),
             memberUids = members,
             memberNames = memberNames,
         )
@@ -1276,23 +1304,4 @@ class GoogleCloudSyncAdapter(
         )
     }
 
-    companion object {
-        private const val INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        private val INVITE_REGEX = Regex("^[A-Z2-9]{4}-[A-Z2-9]{4}$")
-
-        fun normalizeInviteCode(raw: String): String? {
-            val cleaned = raw.uppercase().filter { it in INVITE_ALPHABET }
-            if (cleaned.length != 8) return null
-            val formatted = "${cleaned.substring(0, 4)}-${cleaned.substring(4, 8)}"
-            return formatted.takeIf { INVITE_REGEX.matches(it) }
-        }
-
-        fun generateInviteCode(): String {
-            val chars = CharArray(8) {
-                INVITE_ALPHABET[(0 until INVITE_ALPHABET.length).random()]
-            }
-            val raw = String(chars)
-            return "${raw.substring(0, 4)}-${raw.substring(4, 8)}"
-        }
-    }
 }

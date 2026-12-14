@@ -500,6 +500,7 @@ export const CadenceProvider: React.FC<{
                     isShared: true,
                     ownerUid: updatedRemote.ownerUid,
                     inviteCode: updatedRemote.inviteCode,
+                    inviteExpiresAtMillis: updatedRemote.inviteExpiresAtMillis ?? null,
                     memberUids: updatedRemote.memberUids,
                     memberNames: updatedRemote.memberNames,
                     updatedAtMillis: updatedRemote.updatedAtMillis,
@@ -509,9 +510,9 @@ export const CadenceProvider: React.FC<{
             settings: { ...prev.settings, syncProvider: 'GOOGLE_CLOUD' },
           }));
           showBanner(
-            regenerateCode
-              ? `New invite code: ${updatedRemote.inviteCode}`
-              : `Sharing enabled • Invite code ${updatedRemote.inviteCode}`,
+            updatedRemote.inviteCode
+              ? `Invite code ${updatedRemote.inviteCode} · works once, expires in 24 hours`
+              : 'Sharing enabled',
           );
         } catch (err) {
           showBanner(err instanceof Error ? err.message : 'Unable to share profile');

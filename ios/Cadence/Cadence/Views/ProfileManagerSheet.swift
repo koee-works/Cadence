@@ -95,7 +95,7 @@ struct ProfileManagerSheet: View {
 
             if showJoinForm {
                 VStack(alignment: .leading, spacing: 8) {
-                    TextField("Invite code (e.g. H7K9-M2PQ)", text: $joinCodeInput)
+                    TextField("Invite code (e.g. H7K9-M2PU)", text: $joinCodeInput)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                         .font(.system(.body, design: .monospaced))
@@ -299,6 +299,10 @@ private struct ShareProfileSheet: View {
     var body: some View {
         let palette = CadencePalette(colorScheme: colorScheme)
         let isOwner = profile.ownerUid == nil || profile.ownerUid == currentUid
+        // A code is shown only while it can still be used; the rules enforce the same limits.
+        let activeInviteCode = (profile.inviteExpiresAtMillis ?? 0) > Int64(Date().timeIntervalSince1970 * 1000)
+            ? profile.inviteCode.flatMap { $0.isEmpty ? nil : $0 }
+            : nil
 
         NavigationStack {
             Form {
@@ -310,14 +314,23 @@ private struct ShareProfileSheet: View {
                     }
                 }
 
-                if isBusy && profile.inviteCode == nil {
+                if !profile.isShared {
                     Section {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text("Enabling shared workspace...")
+                        Text("Each invite code works once and expires after 24 hours.")
+                            .font(.caption)
+                            .foregroundStyle(palette.onSurfaceVariant)
+                        Button(isBusy ? "Enabling Sharing..." : "Enable Sharing & Create Code") {
+                            onEnableOrRegenerate(false)
                         }
+                        .disabled(isBusy)
                     }
-                } else if let code = profile.inviteCode, !code.isEmpty {
+                } else if !isOwner {
+                    Section("Invite Code") {
+                        Text("Only the owner can invite people. Ask them for a code.")
+                            .font(.subheadline)
+                            .foregroundStyle(palette.onSurfaceVariant)
+                    }
+                } else if let code = activeInviteCode {
                     Section("Invite Code") {
                         HStack {
                             Text(code)
@@ -332,21 +345,22 @@ private struct ShareProfileSheet: View {
                             }
                             .buttonStyle(.borderedProminent)
                         }
-                        Text("Share this 8-character code with a partner on Android or iPhone so they can join \(profile.name).")
+                        Text("Works once · expires \(InviteCodes.formatExpiry(profile.inviteExpiresAtMillis ?? 0))")
                             .font(.caption)
                             .foregroundStyle(palette.onSurfaceVariant)
-
-                        if isOwner {
-                            Button("Regenerate Code") {
-                                onEnableOrRegenerate(true)
-                            }
-                            .disabled(isBusy)
+                        Button("New Code") {
+                            copied = false
+                            onEnableOrRegenerate(true)
                         }
+                        .disabled(isBusy)
                     }
                 } else {
-                    Section {
-                        Button("Enable Sharing & Generate Code") {
-                            onEnableOrRegenerate(false)
+                    Section("Invite Code") {
+                        Text("No active code. Create one to invite someone: it works once and expires after 24 hours.")
+                            .font(.caption)
+                            .foregroundStyle(palette.onSurfaceVariant)
+                        Button(isBusy ? "Creating Code..." : "Create Invite Code") {
+                            onEnableOrRegenerate(true)
                         }
                         .disabled(isBusy)
                     }

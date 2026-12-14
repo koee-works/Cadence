@@ -23,7 +23,6 @@ struct GoogleAccountSummary: Equatable, Sendable {
 @MainActor
 final class GoogleCloudSyncAdapter {
     static let firestoreDatabaseId = "ai-studio-android-cadence-497afb5e-7bd2-4d5f-ad18-55dd6744702c"
-    private static let inviteAlphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
 
     enum GoogleCloudError: LocalizedError {
         case notConfigured
@@ -237,13 +236,13 @@ final class GoogleCloudSyncAdapter {
                 let members = Array(NSOrderedSet(array: p.memberUids + [owner, uid])).compactMap { $0 as? String }.prefix(20).map { $0 }
                 var memberNames = p.memberNames
                 memberNames[uid] = displayName
-                let code = normalizeInviteCode(p.inviteCode ?? "") ?? generateInviteCode()
                 let remoteP = remoteProfiles[p.syncUuid]
                 if remoteP == nil || !(remoteP?.isShared ?? false) {
+                    // Recreating a missing shared profile: no invite until the owner creates one.
                     var payload: [String: Any] = [
                         "syncUuid": p.syncUuid,
                         "ownerUid": owner,
-                        "inviteCode": code,
+                        "inviteCode": "",
                         "memberUids": members,
                         "memberNames": memberNames,
                         "name": cleanName,
@@ -259,11 +258,14 @@ final class GoogleCloudSyncAdapter {
                     }
                     try await sharedRef.setData(payload)
                 } else {
+                    // Members and the invite code are managed by joining, leaving, and the owner's
+                    // invite actions. Sending this device's copies here could undo someone else's
+                    // join or bring back a used code, so only details and this person's name are sent.
                     var updatePayload: [String: Any] = [
                         "name": cleanName,
                         "iconKey": cleanIcon,
                         "colorArgb": p.colorArgb,
-                        "memberNames": memberNames,
+                        "memberNames.\(uid)": displayName,
                         "updatedAtMillis": max(0, p.updatedAtMillis),
                         "updatedAt": FieldValue.serverTimestamp(),
                     ]
@@ -271,10 +273,6 @@ final class GoogleCloudSyncAdapter {
                         updatePayload["packKey"] = String(pack.prefix(64))
                     } else {
                         updatePayload["packKey"] = FieldValue.delete()
-                    }
-                    if remoteP?.ownerUid == uid {
-                        updatePayload["inviteCode"] = code
-                        updatePayload["memberUids"] = members
                     }
                     try await sharedRef.updateData(updatePayload)
                 }
@@ -646,81 +644,83 @@ final class GoogleCloudSyncAdapter {
         let now = TimeFormatters.nowMillis
         let db = Firestore.firestore(database: Self.firestoreDatabaseId)
 
-        let existingCode = normalizeInviteCode(profile.inviteCode ?? "")
-        let newCode = (regenerateCode || existingCode == nil) ? generateInviteCode() : existingCode!
         let cleanName = String(profile.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120)).ifEmpty("Shared Profile")
         let cleanIcon = String(profile.iconKey.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64)).ifEmpty("schedule")
-        let ownerUid = (profile.ownerUid?.isEmpty == false) ? profile.ownerUid! : uid
+        let packKey = profile.packKey?.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64).description
+        let nextUpdatedMillis = max(profile.updatedAtMillis, now)
 
         let sharedRef = db.collection("sharedProfiles").document(profile.syncUuid)
         let existingDoc = try await sharedRef.getDocument()
-        let serverMembers = (existingDoc.get("memberUids") as? [String]) ?? []
-        let serverNames = (existingDoc.get("memberNames") as? [String: String]) ?? [:]
-        let combinedMembers = Array(NSOrderedSet(array: profile.memberUids + [ownerUid, uid] + serverMembers))
-            .compactMap { $0 as? String }
-            .prefix(20)
-            .map { $0 }
-        var combinedNames = serverNames
-        for (k, v) in profile.memberNames { combinedNames[k] = v }
-        combinedNames[uid] = displayName
+        let existing = existingDoc.exists ? parseSharedProfileDoc(existingDoc) : nil
+        let ownerUid = [existing?.ownerUid, profile.ownerUid, uid]
+            .compactMap { $0 }
+            .first { !$0.isEmpty } ?? uid
+        let isOwner = ownerUid == uid
 
-        if !existingDoc.exists {
+        // Keep the current code while it still works; otherwise (or when asked) issue a new one.
+        let currentCode = InviteCodes.normalize(existing?.inviteCode)
+        let currentStillValid = currentCode != nil && (existing?.inviteExpiresAtMillis ?? 0) > now
+        let issueNewCode = isOwner && (regenerateCode || !currentStillValid)
+        let code = issueNewCode ? InviteCodes.generate() : currentCode
+        let expiresAtMillis = issueNewCode ? now + InviteCodes.lifetimeMillis : existing?.inviteExpiresAtMillis
+
+        let memberUids = (existing?.memberUids.isEmpty == false)
+            ? existing!.memberUids
+            : Array(NSOrderedSet(array: [ownerUid, uid])).compactMap { $0 as? String }
+        var memberNames = existing?.memberNames ?? [:]
+        memberNames[uid] = displayName
+
+        if existing == nil {
             var payload: [String: Any] = [
                 "syncUuid": profile.syncUuid,
                 "ownerUid": ownerUid,
-                "inviteCode": newCode,
-                "memberUids": combinedMembers,
-                "memberNames": combinedNames,
+                "inviteCode": code ?? "",
+                "memberUids": memberUids,
+                "memberNames": memberNames,
                 "name": cleanName,
                 "iconKey": cleanIcon,
                 "colorArgb": profile.colorArgb,
                 "createdAtMillis": max(0, profile.createdAtMillis),
-                "updatedAtMillis": max(profile.updatedAtMillis, now),
+                "updatedAtMillis": nextUpdatedMillis,
                 "createdAt": FieldValue.serverTimestamp(),
                 "updatedAt": FieldValue.serverTimestamp(),
             ]
-            if let pack = profile.packKey?.trimmingCharacters(in: .whitespacesAndNewlines), !pack.isEmpty {
-                payload["packKey"] = String(pack.prefix(64))
-            }
+            if let expiresAtMillis { payload["inviteExpiresAtMillis"] = expiresAtMillis }
+            if let packKey, !packKey.isEmpty { payload["packKey"] = packKey }
             try await sharedRef.setData(payload)
-        } else if (existingDoc.get("ownerUid") as? String) == uid {
+        } else if isOwner {
+            // Members aren't sent: joins happen on the server and this copy may be out of date.
             var updatePayload: [String: Any] = [
                 "name": cleanName,
                 "iconKey": cleanIcon,
                 "colorArgb": profile.colorArgb,
-                "inviteCode": newCode,
-                "memberUids": combinedMembers,
-                "memberNames": combinedNames,
-                "updatedAtMillis": max(profile.updatedAtMillis, now),
+                "inviteCode": code ?? "",
+                "inviteExpiresAtMillis": expiresAtMillis.map { $0 as Any } ?? FieldValue.delete(),
+                "memberNames.\(uid)": displayName,
+                "updatedAtMillis": nextUpdatedMillis,
                 "updatedAt": FieldValue.serverTimestamp(),
             ]
-            if let pack = profile.packKey?.trimmingCharacters(in: .whitespacesAndNewlines), !pack.isEmpty {
-                updatePayload["packKey"] = String(pack.prefix(64))
+            if let packKey, !packKey.isEmpty {
+                updatePayload["packKey"] = packKey
             } else {
                 updatePayload["packKey"] = FieldValue.delete()
             }
             try await sharedRef.updateData(updatePayload)
         }
 
-        if regenerateCode, let old = existingCode, old != newCode {
-            try? await db.collection("profileInvites").document(old).delete()
-        }
-        let inviteRef = db.collection("profileInvites").document(newCode)
-        let inviteSnap = try await inviteRef.getDocument()
-        if !inviteSnap.exists {
-            try await inviteRef.setData([
-                "inviteCode": newCode,
+        if issueNewCode, let code {
+            if let old = currentCode, old != code {
+                // Already gone, or a pre-keycard invite: it can't be used either way.
+                try? await db.collection("profileInvites").document(old).delete()
+            }
+            try await db.collection("profileInvites").document(code).setData([
+                "inviteCode": code,
                 "profileSyncUuid": profile.syncUuid,
                 "profileName": cleanName,
                 "ownerUid": ownerUid,
                 "ownerName": displayName,
+                "expiresAt": Timestamp(date: Date(timeIntervalSince1970: TimeInterval(now + InviteCodes.lifetimeMillis) / 1000)),
                 "createdAt": FieldValue.serverTimestamp(),
-                "updatedAt": FieldValue.serverTimestamp(),
-            ])
-        } else {
-            try await inviteRef.updateData([
-                "profileName": cleanName,
-                "ownerName": displayName,
                 "updatedAt": FieldValue.serverTimestamp(),
             ])
         }
@@ -728,10 +728,11 @@ final class GoogleCloudSyncAdapter {
         var updatedRecord = profile
         updatedRecord.isShared = true
         updatedRecord.ownerUid = ownerUid
-        updatedRecord.inviteCode = newCode
-        updatedRecord.memberUids = combinedMembers
-        updatedRecord.memberNames = combinedNames
-        updatedRecord.updatedAtMillis = max(profile.updatedAtMillis, now)
+        updatedRecord.inviteCode = isOwner ? code : existing?.inviteCode
+        updatedRecord.inviteExpiresAtMillis = isOwner ? expiresAtMillis : existing?.inviteExpiresAtMillis
+        updatedRecord.memberUids = memberUids
+        updatedRecord.memberNames = memberNames
+        updatedRecord.updatedAtMillis = nextUpdatedMillis
 
         let profileOnlyLocal = CadenceSyncSnapshot(
             profiles: [updatedRecord],
@@ -760,27 +761,54 @@ final class GoogleCloudSyncAdapter {
             throw GoogleCloudError.signedOut
         }
         let displayName = resolvedDisplayName()
-        guard let code = normalizeInviteCode(rawCode) else {
-            throw GoogleCloudError.invalidInput("Enter an 8-character code like H7K9-M2PQ.")
+        let code: String
+        switch InviteCodes.parse(rawCode) {
+        case .valid(let parsed): code = parsed
+        case .wrongLength: throw GoogleCloudError.invalidInput(InviteCodes.lengthMessage)
+        case .typo: throw GoogleCloudError.invalidInput(InviteCodes.typoMessage)
         }
         let db = Firestore.firestore(database: Self.firestoreDatabaseId)
-        let inviteSnap = try await db.collection("profileInvites").document(code).getDocument()
-        guard inviteSnap.exists,
-              let profileSyncUuid = inviteSnap.get("profileSyncUuid") as? String,
-              !profileSyncUuid.isEmpty else {
-            throw GoogleCloudError.invalidInput("Invite code \(code) was not found or expired.")
+        let inviteRef = db.collection("profileInvites").document(code)
+        let invite = try await inviteRef.getDocument()
+        guard invite.exists else {
+            throw GoogleCloudError.invalidInput("This code isn’t active. It may have been replaced by a newer one, so ask for a new code.")
+        }
+        if let usedBy = invite.get("usedByUid") as? String {
+            throw GoogleCloudError.invalidInput(
+                usedBy == uid ? "You’ve already joined with this code." : "This code has already been used. Ask for a new one."
+            )
+        }
+        let expiresAt = (invite.get("expiresAt") as? Timestamp)?.dateValue() ?? .distantPast
+        guard expiresAt > Date() else {
+            throw GoogleCloudError.invalidInput("This code has expired. Ask for a new one.")
+        }
+        guard let profileSyncUuid = invite.get("profileSyncUuid") as? String, !profileSyncUuid.isEmpty else {
+            throw GoogleCloudError.invalidInput("This invite is missing its profile. Ask for a new code.")
         }
 
+        // Add yourself and use the code up in one write: the rules require both together.
         let sharedRef = db.collection("sharedProfiles").document(profileSyncUuid)
-        try await sharedRef.updateData([
+        let batch = db.batch()
+        batch.updateData([
             FieldPath(["memberUids"]): FieldValue.arrayUnion([uid]),
             FieldPath(["memberNames", uid]): displayName,
+            FieldPath(["inviteCode"]): "",
             FieldPath(["updatedAt"]): FieldValue.serverTimestamp(),
-        ])
+        ], forDocument: sharedRef)
+        batch.updateData([
+            "usedByUid": uid,
+            "usedAt": FieldValue.serverTimestamp(),
+            "updatedAt": FieldValue.serverTimestamp(),
+        ], forDocument: inviteRef)
+        do {
+            try await batch.commit()
+        } catch let error as FirestoreErrorCode where error.code == .permissionDenied {
+            throw GoogleCloudError.invalidInput("This code can’t be used anymore. Ask for a new one.")
+        }
 
         let sharedSnap = try await sharedRef.getDocument()
         guard sharedSnap.exists, let parsed = parseSharedProfileDoc(sharedSnap) else {
-            throw GoogleCloudError.message("Unable to load shared profile details.")
+            throw GoogleCloudError.message("Joined, but the shared profile couldn’t be read yet. Try syncing again.")
         }
         return parsed
 #else
@@ -808,18 +836,6 @@ final class GoogleCloudSyncAdapter {
             "updatedAt": FieldValue.serverTimestamp(),
         ])
 #endif
-    }
-
-    func normalizeInviteCode(_ raw: String) -> String? {
-        let stripped = raw.uppercased().filter { $0.isLetter || $0.isNumber }
-        guard stripped.count == 8 else { return nil }
-        return "\(stripped.prefix(4))-\(stripped.suffix(4))"
-    }
-
-    func generateInviteCode() -> String {
-        let chars = (0..<8).map { _ in Self.inviteAlphabet.randomElement()! }
-        let s = String(chars)
-        return "\(s.prefix(4))-\(s.suffix(4))"
     }
 
 #if canImport(FirebaseFirestore)
@@ -853,7 +869,8 @@ final class GoogleCloudSyncAdapter {
             updatedAtMillis: int64Field(doc.get("updatedAtMillis")) ?? 0,
             isShared: true,
             ownerUid: doc.get("ownerUid") as? String,
-            inviteCode: doc.get("inviteCode") as? String,
+            inviteCode: (doc.get("inviteCode") as? String).flatMap { $0.isEmpty ? nil : $0 },
+            inviteExpiresAtMillis: int64Field(doc.get("inviteExpiresAtMillis")),
             memberUids: memberUids,
             memberNames: memberNames
         )

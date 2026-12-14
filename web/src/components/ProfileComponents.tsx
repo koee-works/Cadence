@@ -19,6 +19,14 @@ import { TAG_PALETTE, argbToCssHex, argbWithAlpha } from '../utils/colorCodec';
 import { RoutineIcon } from '../utils/routineIcons';
 import { CategorizedIconPicker } from './CategorizedIconPicker';
 
+/** "in 23 hours", "in 45 minutes", or "soon". */
+function formatInviteExpiry(expiresAtMillis: number): string {
+  const minutes = Math.round((expiresAtMillis - Date.now()) / 60000);
+  if (minutes >= 90) return `in ${Math.round(minutes / 60)} hours`;
+  if (minutes >= 2) return `in ${minutes} minutes`;
+  return 'soon';
+}
+
 export const ActiveProfileChip: React.FC<{
   activeProfile: Profile | null;
   onClick: () => void;
@@ -288,6 +296,11 @@ export const ShareProfileModal: React.FC<{
 }) => {
   const [busy, setBusy] = useState(false);
   const isOwner = !profile.isShared || !profile.ownerUid || profile.ownerUid === currentUserUid;
+  // A code is shown only while it can still be used; the rules enforce the same limits.
+  const activeInvite =
+    profile.inviteCode && (profile.inviteExpiresAtMillis ?? 0) > Date.now()
+      ? { code: profile.inviteCode, expiresAtMillis: profile.inviteExpiresAtMillis ?? 0 }
+      : null;
   const membersList = profile.memberUids.map((uid) => ({
     uid,
     name: profile.memberNames[uid] ?? 'Member',
@@ -338,8 +351,9 @@ export const ShareProfileModal: React.FC<{
         {!profile.isShared ? (
           <div className="surface-low col-gap-12" style={{ padding: 14 }}>
             <p style={{ margin: 0, fontSize: 14 }}>
-              Turn <strong>{profile.name}</strong> into a shared Cloud profile to generate an 8-character
-              invite code. Co-parents or caregivers can join from Android, iOS, or Web and log routines together.
+              Turn <strong>{profile.name}</strong> into a shared Cloud profile and get an invite code.
+              Co-parents or caregivers can join from Android, iOS, or Web and log routines together. Each
+              code works once and expires after 24 hours.
             </p>
             <button
               type="button"
@@ -357,45 +371,68 @@ export const ShareProfileModal: React.FC<{
               <span className="field-label" style={{ marginBottom: 0 }}>
                 Invite Code
               </span>
-              <div className="row-between">
-                <span
-                  className="font-mono"
-                  style={{ fontSize: 24, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--primary)' }}
-                >
-                  {profile.inviteCode ?? 'Pending'}
+              {!isOwner ? (
+                <span className="muted-text">
+                  Only the owner can invite people. Ask them for a code.
                 </span>
-                <div className="row-gap-8">
-                  {profile.inviteCode && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-tonal"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(profile.inviteCode!);
-                          onCopySuccess(`Copied invite code ${profile.inviteCode}`);
-                        } catch {
-                          onCopySuccess(`Invite code: ${profile.inviteCode}`);
-                        }
-                      }}
+              ) : activeInvite ? (
+                <>
+                  <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                    <span
+                      className="font-mono"
+                      style={{ fontSize: 24, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--primary)' }}
                     >
-                      <Copy size={14} />
-                      Copy
-                    </button>
-                  )}
-                  {isOwner && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outlined"
-                      disabled={busy}
-                      onClick={() => handleEnable(true)}
-                      title="Generate new invite code"
-                    >
-                      <RefreshCw size={14} />
-                      New Code
-                    </button>
-                  )}
-                </div>
-              </div>
+                      {activeInvite.code}
+                    </span>
+                    <div className="row-gap-8">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-tonal"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(activeInvite.code);
+                            onCopySuccess(`Copied invite code ${activeInvite.code}`);
+                          } catch {
+                            onCopySuccess(`Invite code: ${activeInvite.code}`);
+                          }
+                        }}
+                      >
+                        <Copy size={14} />
+                        Copy
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outlined"
+                        disabled={busy}
+                        onClick={() => handleEnable(true)}
+                        title="Replace this code with a new one"
+                      >
+                        <RefreshCw size={14} />
+                        New Code
+                      </button>
+                    </div>
+                  </div>
+                  <span className="muted-text" style={{ fontSize: 12 }}>
+                    Works once · expires {formatInviteExpiry(activeInvite.expiresAtMillis)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="muted-text" style={{ fontSize: 13 }}>
+                    No active code. Create one to invite someone: it works once and expires after 24
+                    hours.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!isGoogleSignedIn || busy}
+                    onClick={() => handleEnable(true)}
+                  >
+                    <Share2 size={16} />
+                    {busy ? 'Creating Code...' : 'Create Invite Code'}
+                  </button>
+                </>
+              )}
             </div>
 
             <div className="surface-low col-gap-8" style={{ padding: 14 }}>
@@ -508,7 +545,7 @@ export const ProfileManagerModal: React.FC<{
           {showJoinBox && (
             <div className="surface-low col-gap-8" style={{ padding: 14 }}>
               <label className="field-label" htmlFor="join-invite-code-input" style={{ marginBottom: 0 }}>
-                Enter invite code (e.g., H7K9-M2PQ)
+                Enter invite code (e.g., H7K9-M2PU)
               </label>
               <div className="row-gap-8">
                 <input
@@ -517,7 +554,7 @@ export const ProfileManagerModal: React.FC<{
                   className="input-control font-mono"
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                  placeholder="H7K9-M2PQ"
+                  placeholder="H7K9-M2PU"
                   maxLength={12}
                 />
                 <button

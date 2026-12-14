@@ -26,9 +26,18 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
+import {
+  INVITE_CODE_LENGTH_MESSAGE,
+  INVITE_CODE_TYPO_MESSAGE,
+  INVITE_LIFETIME_MILLIS,
+  generateInviteCode,
+  parseInviteCode,
+} from './inviteCodes';
 import {
   AlertQuality,
   AuthorIdentity,
@@ -53,26 +62,10 @@ export const CADENCE_FIRESTORE_DATABASE_ID =
   'ai-studio-android-cadence-497afb5e-7bd2-4d5f-ad18-55dd6744702c';
 const FIREBASE_CONFIG_OVERRIDE_KEY = 'cadence.web.firebase_config.v1';
 
-const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const INVITE_REGEX = /^[A-Z2-9]{4}-[A-Z2-9]{4}$/;
-
+/** A stored code in the current format, or null (none, or a pre-keycard code). */
 export function normalizeInviteCode(raw: string): string | null {
-  const cleaned = raw
-    .toUpperCase()
-    .split('')
-    .filter((ch) => INVITE_ALPHABET.includes(ch))
-    .join('');
-  if (cleaned.length !== 8) return null;
-  const formatted = `${cleaned.slice(0, 4)}-${cleaned.slice(4, 8)}`;
-  return INVITE_REGEX.test(formatted) ? formatted : null;
-}
-
-export function generateInviteCode(): string {
-  let raw = '';
-  for (let i = 0; i < 8; i++) {
-    raw += INVITE_ALPHABET[Math.floor(Math.random() * INVITE_ALPHABET.length)];
-  }
-  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
+  const parsed = parseInviteCode(raw);
+  return parsed.ok ? parsed.code : null;
 }
 
 export function loadFirebaseConfigOverride(): FirebaseWebConfigOverride {
@@ -327,6 +320,8 @@ function parseSharedProfileDoc(snap: DocumentSnapshot<DocumentData>): SyncProfil
     isShared: true,
     ownerUid: asNullableString(data.ownerUid),
     inviteCode: asNullableString(data.inviteCode),
+    inviteExpiresAtMillis:
+      typeof data.inviteExpiresAtMillis === 'number' ? data.inviteExpiresAtMillis : null,
     memberUids,
     memberNames,
   };
@@ -543,15 +538,15 @@ export async function pushMergedGoogleCloudSnapshot(
       const owner = p.ownerUid?.trim() || uid;
       const members = Array.from(new Set([...p.memberUids, uid, owner])).slice(0, 20);
       const memberNames = { ...p.memberNames, [uid]: displayName };
-      const code = normalizeInviteCode(p.inviteCode ?? '') ?? generateInviteCode();
       const packKey = p.packKey?.trim().slice(0, 64) || undefined;
       if (!remote || !remote.isShared) {
+        // Recreating a missing shared profile: no invite until the owner creates one.
         await setDoc(
           sharedRef,
           omitUndefined({
             syncUuid: p.syncUuid,
             ownerUid: owner,
-            inviteCode: code,
+            inviteCode: '',
             memberUids: members,
             memberNames,
             name: cleanName,
@@ -565,19 +560,18 @@ export async function pushMergedGoogleCloudSnapshot(
           }),
         );
       } else {
+        // Members and the invite code are managed by joining, leaving, and the owner's
+        // invite actions. Sending this device's copies here could undo someone else's join
+        // or bring back a used code, so only details and this person's name are sent.
         const updatePayload: UpdateData<DocumentData> = {
           name: cleanName,
           iconKey: cleanIcon,
           colorArgb: p.colorArgb,
           packKey: packKey ?? deleteField(),
-          memberNames,
+          [`memberNames.${uid}`]: displayName,
           updatedAtMillis: Math.max(0, p.updatedAtMillis),
           updatedAt: serverTimestamp(),
         };
-        if (remote.ownerUid === uid) {
-          updatePayload.inviteCode = code;
-          updatePayload.memberUids = members;
-        }
         await updateDoc(sharedRef, updatePayload);
       }
     } else {
@@ -1050,43 +1044,42 @@ export async function enableSharingForProfileRemote(
 ): Promise<SyncProfileRecord> {
   const { db, uid, displayName } = requireSignedIn();
   const now = Date.now();
-  const existingCode = normalizeInviteCode(profile.inviteCode ?? '');
-  const newCode = regenerateCode || !existingCode ? generateInviteCode() : existingCode;
   const cleanName = profile.name.trim().slice(0, 120) || 'Shared Profile';
   const cleanIcon = profile.iconKey.trim().slice(0, 64) || 'schedule';
-  const ownerUid = profile.ownerUid?.trim() || uid;
-  const members = Array.from(new Set([...profile.memberUids, ownerUid, uid])).slice(0, 20);
-  const memberNames: Record<string, string> = { ...profile.memberNames, [uid]: displayName };
-
-  const sharedRef = doc(db, 'sharedProfiles', profile.syncUuid);
-  const existingSharedDoc = await getDoc(sharedRef);
-  const existingData = existingSharedDoc.exists() ? existingSharedDoc.data() : null;
-  const serverMembers = Array.isArray(existingData?.memberUids)
-    ? existingData.memberUids.filter((x): x is string => typeof x === 'string')
-    : [];
-  const serverMemberNames: Record<string, string> = {};
-  if (existingData?.memberNames && typeof existingData.memberNames === 'object') {
-    for (const [k, v] of Object.entries(existingData.memberNames as Record<string, unknown>)) {
-      if (k.trim() && typeof v === 'string' && v.trim()) {
-        serverMemberNames[k] = v;
-      }
-    }
-  }
-
-  const combinedMembers = Array.from(new Set([...members, ...serverMembers])).slice(0, 20);
-  const combinedMemberNames = { ...serverMemberNames, ...memberNames };
   const packKey = profile.packKey?.trim().slice(0, 64) || undefined;
   const nextUpdatedMillis = Math.max(profile.updatedAtMillis, now);
 
-  if (!existingSharedDoc.exists()) {
+  const sharedRef = doc(db, 'sharedProfiles', profile.syncUuid);
+  const existingSharedDoc = await getDoc(sharedRef);
+  const existing = existingSharedDoc.exists() ? parseSharedProfileDoc(existingSharedDoc) : null;
+  const ownerUid = existing?.ownerUid || profile.ownerUid?.trim() || uid;
+  const isOwner = ownerUid === uid;
+
+  // Keep the current code while it still works; otherwise (or when asked) issue a new one.
+  const currentCode = normalizeInviteCode(existing?.inviteCode ?? '');
+  const currentStillValid =
+    currentCode !== null && (existing?.inviteExpiresAtMillis ?? 0) > now;
+  const issueNewCode = isOwner && (regenerateCode || !currentStillValid);
+  const code = issueNewCode ? generateInviteCode() : currentCode;
+  const expiresAtMillis = issueNewCode
+    ? now + INVITE_LIFETIME_MILLIS
+    : (existing?.inviteExpiresAtMillis ?? null);
+
+  const memberUids = existing?.memberUids.length
+    ? existing.memberUids
+    : Array.from(new Set([ownerUid, uid]));
+  const memberNames: Record<string, string> = { ...(existing?.memberNames ?? {}), [uid]: displayName };
+
+  if (!existing) {
     await setDoc(
       sharedRef,
       omitUndefined({
         syncUuid: profile.syncUuid,
         ownerUid,
-        inviteCode: newCode,
-        memberUids: combinedMembers,
-        memberNames: combinedMemberNames,
+        inviteCode: code ?? '',
+        inviteExpiresAtMillis: expiresAtMillis ?? undefined,
+        memberUids,
+        memberNames,
         name: cleanName,
         iconKey: cleanIcon,
         colorArgb: profile.colorArgb,
@@ -1097,44 +1090,37 @@ export async function enableSharingForProfileRemote(
         updatedAt: serverTimestamp(),
       }),
     );
-  } else if (existingData?.ownerUid === uid) {
+  } else if (isOwner) {
+    // Members aren't sent: joins happen on the server and this copy may be out of date.
     await updateDoc(sharedRef, {
       name: cleanName,
       iconKey: cleanIcon,
       colorArgb: profile.colorArgb,
       packKey: packKey ?? deleteField(),
-      inviteCode: newCode,
-      memberUids: combinedMembers,
-      memberNames: combinedMemberNames,
+      inviteCode: code ?? '',
+      inviteExpiresAtMillis: expiresAtMillis ?? deleteField(),
+      [`memberNames.${uid}`]: displayName,
       updatedAtMillis: nextUpdatedMillis,
       updatedAt: serverTimestamp(),
     });
   }
 
-  if (regenerateCode && existingCode && existingCode !== newCode) {
-    try {
-      await deleteDoc(doc(db, 'profileInvites', existingCode));
-    } catch {
-      // Non-fatal cleanup
+  if (issueNewCode && code) {
+    if (currentCode && currentCode !== code) {
+      try {
+        await deleteDoc(doc(db, 'profileInvites', currentCode));
+      } catch {
+        // Already gone, or a pre-keycard invite: it can't be used either way.
+      }
     }
-  }
-
-  const inviteRef = doc(db, 'profileInvites', newCode);
-  const inviteSnap = await getDoc(inviteRef);
-  if (!inviteSnap.exists()) {
-    await setDoc(inviteRef, {
-      inviteCode: newCode,
+    await setDoc(doc(db, 'profileInvites', code), {
+      inviteCode: code,
       profileSyncUuid: profile.syncUuid,
       profileName: cleanName,
       ownerUid,
       ownerName: displayName,
+      expiresAt: Timestamp.fromMillis(now + INVITE_LIFETIME_MILLIS),
       createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  } else {
-    await updateDoc(inviteRef, {
-      profileName: cleanName,
-      ownerName: displayName,
       updatedAt: serverTimestamp(),
     });
   }
@@ -1143,9 +1129,10 @@ export async function enableSharingForProfileRemote(
     ...profile,
     isShared: true,
     ownerUid,
-    inviteCode: newCode,
-    memberUids: combinedMembers,
-    memberNames: combinedMemberNames,
+    inviteCode: isOwner ? code : (existing?.inviteCode ?? null),
+    inviteExpiresAtMillis: isOwner ? expiresAtMillis : (existing?.inviteExpiresAtMillis ?? null),
+    memberUids,
+    memberNames,
     updatedAtMillis: nextUpdatedMillis,
   };
 
@@ -1186,37 +1173,64 @@ export async function joinSharedProfileByCodeRemote(
   rawCode: string,
 ): Promise<SyncProfileRecord> {
   const { db, uid, displayName } = requireSignedIn();
-  const code = normalizeInviteCode(rawCode);
-  if (!code) {
-    throw new Error('Enter an 8-character code like H7K9-M2PQ.');
+  const parsed = parseInviteCode(rawCode);
+  if (!parsed.ok) {
+    throw new Error(parsed.reason === 'length' ? INVITE_CODE_LENGTH_MESSAGE : INVITE_CODE_TYPO_MESSAGE);
   }
+  const code = parsed.code;
 
-  const inviteSnap = await getDoc(doc(db, 'profileInvites', code));
-  if (!inviteSnap.exists()) {
-    throw new Error(`Invite code ${code} was not found or expired.`);
+  const inviteRef = doc(db, 'profileInvites', code);
+  const inviteSnap = await getDoc(inviteRef);
+  const invite = inviteSnap.exists() ? inviteSnap.data() : null;
+  if (!invite) {
+    throw new Error('This code isn’t active. It may have been replaced by a newer one, so ask for a new code.');
   }
-  const profileSyncUuid = asNullableString(inviteSnap.data()?.profileSyncUuid);
+  if (typeof invite.usedByUid === 'string') {
+    throw new Error(
+      invite.usedByUid === uid
+        ? 'You’ve already joined with this code.'
+        : 'This code has already been used. Ask for a new one.',
+    );
+  }
+  const expiresAt = invite.expiresAt instanceof Timestamp ? invite.expiresAt.toMillis() : 0;
+  if (expiresAt <= Date.now()) {
+    throw new Error('This code has expired. Ask for a new one.');
+  }
+  const profileSyncUuid = asNullableString(invite.profileSyncUuid);
   if (!profileSyncUuid) {
-    throw new Error('Invite record is missing profile reference.');
+    throw new Error('This invite is missing its profile. Ask for a new code.');
   }
 
+  // Add yourself and use the code up in one write: the rules require both together.
   const sharedRef = doc(db, 'sharedProfiles', profileSyncUuid);
-  // Join atomically BEFORE getDoc so strict member-only read rules succeed
-  await updateDoc(sharedRef, {
+  const batch = writeBatch(db);
+  batch.update(sharedRef, {
     memberUids: arrayUnion(uid),
     [`memberNames.${uid}`]: displayName,
+    inviteCode: '',
     updatedAt: serverTimestamp(),
   });
+  batch.update(inviteRef, {
+    usedByUid: uid,
+    usedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (err) {
+    const denied = err instanceof Error && /permission/i.test(err.message);
+    if (denied) {
+      throw new Error('This code can’t be used anymore. Ask for a new one.');
+    }
+    throw err;
+  }
 
   const sharedSnap = await getDoc(sharedRef);
-  if (!sharedSnap.exists()) {
-    throw new Error('This shared profile no longer exists.');
+  const profile = sharedSnap.exists() ? parseSharedProfileDoc(sharedSnap) : null;
+  if (!profile) {
+    throw new Error('Joined, but the shared profile couldn’t be read yet. Try syncing again.');
   }
-  const parsed = parseSharedProfileDoc(sharedSnap);
-  if (!parsed) {
-    throw new Error('Unable to read shared profile details.');
-  }
-  return parsed;
+  return profile;
 }
 
 export async function leaveSharedProfileRemote(profileSyncUuid: string): Promise<void> {

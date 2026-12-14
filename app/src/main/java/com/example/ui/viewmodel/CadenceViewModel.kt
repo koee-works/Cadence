@@ -436,11 +436,9 @@ class CadenceViewModel(
         viewModelScope.launch {
             val result = coordinator.enableProfileSharing(profileId, regenerateCode)
             result.onSuccess { shared ->
-                bannerMessage.value = if (regenerateCode) {
-                    "New invite code: ${shared.inviteCode}"
-                } else {
-                    "Sharing enabled • Invite code ${shared.inviteCode}"
-                }
+                bannerMessage.value = shared.inviteCode?.let {
+                    "Invite code $it · works once, expires in 24 hours"
+                } ?: "Sharing enabled"
             }.onFailure { err ->
                 bannerMessage.value = err.localizedMessage ?: "Unable to share profile"
             }
