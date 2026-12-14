@@ -35,6 +35,8 @@
     "tests/fakeDirectoryHandle.ts",
     "src/sync/fileSystemSyncFolder.ts",
     "tests/inviteCodes.test.ts",
-    "src/sync/inviteCodes.ts"
+    "src/sync/inviteCodes.ts",
+    "tests/setTimesSchedule.test.ts",
+    "src/engine/setTimesSchedule.ts"
   ]
 }

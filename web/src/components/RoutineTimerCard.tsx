@@ -8,6 +8,7 @@ import {
   Edit3,
   Link2,
 } from 'lucide-react';
+import { describeSetTimes } from '../engine/setTimesSchedule';
 import { RoutineItemUi } from '../models/types';
 import { argbToCssHex, argbWithAlpha } from '../utils/colorCodec';
 import {
@@ -70,6 +71,8 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
           : 'Dependent step';
       case 'MANUAL_ONLY':
         return 'Log anytime';
+      case 'SET_TIMES':
+        return routine.setTimes ? describeSetTimes(routine.setTimes, use24Hour) : 'At set times';
     }
   })();
 
@@ -140,6 +143,15 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
                 }}
               >
                 {todayCount}x
+              </span>
+            )}
+            {(item.setTimesStatus?.missedCount ?? 0) > 0 && (
+              <span
+                className="count-badge"
+                style={{ background: 'var(--overdue-bg)', color: 'var(--overdue-fg)' }}
+                title="Missed slots since the tally was last reset"
+              >
+                {item.setTimesStatus!.missedCount} missed
               </span>
             )}
           </div>

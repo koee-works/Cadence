@@ -56,7 +56,10 @@ export function exportSnapshot(
     : null;
 
   return {
-    schemaVersion: CURRENT_BACKUP_SCHEMA_VERSION,
+    // Schema 1 apps can still read everything until a routine uses At Set Times.
+    schemaVersion: db.routines.some((r) => r.ruleType === 'SET_TIMES')
+      ? CURRENT_BACKUP_SCHEMA_VERSION
+      : 1,
     exportedAtMillis: nowMillis,
     deviceId: db.settings.deviceId,
     settings,
@@ -101,6 +104,7 @@ export function exportSnapshot(
           iconKey: r.iconKey,
           colorArgb: r.colorArgb,
           ruleType: r.ruleType,
+          setTimes: r.setTimes ?? null,
           intervalMinutes: r.intervalMinutes,
           loopWindowStartMinutes: r.loopWindowStartMinutes,
           loopWindowEndMinutes: r.loopWindowEndMinutes,
@@ -379,6 +383,7 @@ export function mergeSnapshot(
         iconKey: rr.iconKey,
         colorArgb: rr.colorArgb,
         ruleType: rr.ruleType,
+        setTimes: rr.setTimes ?? null,
         intervalMinutes: rr.intervalMinutes,
         loopWindowStartMinutes: rr.loopWindowStartMinutes,
         loopWindowEndMinutes: rr.loopWindowEndMinutes,
@@ -408,6 +413,7 @@ export function mergeSnapshot(
         iconKey: rr.iconKey,
         colorArgb: rr.colorArgb,
         ruleType: rr.ruleType,
+        setTimes: rr.setTimes ?? null,
         intervalMinutes: rr.intervalMinutes,
         loopWindowStartMinutes: rr.loopWindowStartMinutes,
         loopWindowEndMinutes: rr.loopWindowEndMinutes,
@@ -644,6 +650,7 @@ export function replaceWithSnapshot(
       iconKey: r.iconKey,
       colorArgb: r.colorArgb,
       ruleType: r.ruleType,
+      setTimes: r.setTimes ?? null,
       intervalMinutes: r.intervalMinutes,
       loopWindowStartMinutes: r.loopWindowStartMinutes,
       loopWindowEndMinutes: r.loopWindowEndMinutes,

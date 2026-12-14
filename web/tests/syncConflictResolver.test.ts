@@ -249,7 +249,7 @@ test('skips copies written by a newer schema', () => {
   const resolution = resolveSyncConflicts(
     [
       file(CANONICAL, snapshot('phone', 100, { routines: [routine('r1', 'Phone', 10)] })),
-      file('cadence-sync (1).json', snapshot('future', 200, { schemaVersion: 2, routines: [routine('r2', 'Future', 20)] })),
+      file('cadence-sync (1).json', snapshot('future', 200, { schemaVersion: 3, routines: [routine('r2', 'Future', 20)] })),
     ],
     CANONICAL,
     'resolver',

@@ -25,6 +25,7 @@ const VALID_RULES: ScheduleRuleType[] = [
   'DAILY_LOOP',
   'AFTER_DEPENDENCY',
   'MANUAL_ONLY',
+  'SET_TIMES',
 ];
 
 const VALID_ALERTS: AlertQuality[] = [

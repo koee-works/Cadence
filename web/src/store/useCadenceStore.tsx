@@ -1,3 +1,4 @@
+import { evaluateRoutineSetTimes } from '../engine/setTimesSchedule';
 import React, {
   createContext,
   useCallback,
@@ -52,6 +53,8 @@ import {
   applySaveTag,
   applySnoozeRoutine,
   applyToggleRoutineActive,
+  applyResetSetTimesTally,
+  refreshSetTimesDue,
   applyUpdateLogEntry,
   applyUpdateProfile,
   loadDatabaseState,
@@ -132,6 +135,7 @@ interface CadenceStoreActions {
   leaveSharedProfile: (profileId: number) => Promise<void>;
   logRoutine: (routineId: number, note?: string, loggedAtMillis?: number) => void;
   snoozeRoutine: (routineId: number, snoozeMinutes?: number) => void;
+  resetSetTimesTally: (routineId: number) => void;
   saveRoutine: (input: SaveRoutineInput) => number;
   toggleRoutineActive: (routineId: number, active: boolean) => void;
   deleteRoutine: (routineId: number) => void;
@@ -233,7 +237,7 @@ export const CadenceProvider: React.FC<{
 
   const commitDb = useCallback((updater: (prev: CadenceDatabaseState) => CadenceDatabaseState) => {
     setDb((prev) => {
-      const next = updater(prev);
+      const next = refreshSetTimesDue(updater(prev));
       dbRef.current = next;
       saveDatabaseState(next);
       return next;
@@ -298,6 +302,10 @@ export const CadenceProvider: React.FC<{
     const id = window.setInterval(() => {
       const now = Date.now();
       setNowMillis(now);
+      // At Set Times routines move on when a slot is missed, with no change to trigger it.
+      if (dbRef.current.routines.some((r) => r.ruleType === 'SET_TIMES') && Math.floor(now / 1000) % 15 === 0) {
+        if (refreshSetTimesDue(dbRef.current, now) !== dbRef.current) commitDb((prev) => prev);
+      }
       const current = dbRef.current;
       if (current.settings.hasCompletedOnboarding) {
         checkAndDispatchDueReminders(
@@ -312,7 +320,7 @@ export const CadenceProvider: React.FC<{
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [onNavigateToRoutine, showBanner]);
+  }, [commitDb, onNavigateToRoutine, showBanner]);
 
   // Sync localStorage edits from sibling tabs
   useEffect(() => {
@@ -615,6 +623,11 @@ export const CadenceProvider: React.FC<{
         showBanner(input.existingId == null ? `Created ${savedName}` : `Updated ${savedName}`);
         scheduleAutoSync();
         return savedId;
+      },
+      resetSetTimesTally: (routineId) => {
+        commitDb((prev) => applyResetSetTimesTally(prev, routineId, Date.now()));
+        showBanner('Missed tally reset');
+        scheduleAutoSync();
       },
       toggleRoutineActive: (routineId, active) => {
         commitDb((prev) => applyToggleRoutineActive(prev, routineId, active, Date.now()));
@@ -1016,12 +1029,39 @@ export const CadenceProvider: React.FC<{
       routineIdsByTag.set(cr.tagId, rSet);
     });
 
+    const logsByRoutine = new Map<number, number[]>();
+    scopedAllLogs.forEach((l) => {
+      if (l.routineId == null) return;
+      const arr = logsByRoutine.get(l.routineId) ?? [];
+      arr.push(l.loggedAtMillis);
+      logsByRoutine.set(l.routineId, arr);
+    });
+
     const routineItems: RoutineItemUi[] = scopedRoutines
       .map((routine) => {
-        const urgency = evaluateUrgency(routine, nowMillis);
-        const progressFraction = computeProgressFraction(routine, nowMillis);
-        const effectiveDueMillis = routine.snoozedUntilMillis ?? routine.nextDueAtMillis;
+        const setTimesStatus =
+          routine.ruleType === 'SET_TIMES'
+            ? evaluateRoutineSetTimes(
+                routine,
+                (logsByRoutine.get(routine.id) ?? []),
+                nowMillis,
+              )
+            : null;
+        // The stored due time catches up every few seconds; show the live slot meanwhile.
+        const timed =
+          setTimesStatus && routine.isActive
+            ? {
+                ...routine,
+                nextDueAtMillis: setTimesStatus.current?.atMillis ?? null,
+                snoozedUntilMillis:
+                  setTimesStatus.current?.atMillis === routine.nextDueAtMillis ? routine.snoozedUntilMillis : null,
+              }
+            : routine;
+        const urgency = evaluateUrgency(timed, nowMillis);
+        const progressFraction = computeProgressFraction(timed, nowMillis);
+        const effectiveDueMillis = timed.snoozedUntilMillis ?? timed.nextDueAtMillis;
         return {
+          setTimesStatus,
           routine,
           tags: tagsByRoutineId.get(routine.id) ?? [],
           dependsOnRoutine:
