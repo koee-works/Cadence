@@ -21,6 +21,9 @@ export type FocusPackKey =
   | 'HOME_PETS'
   | 'MEDS_WELLNESS';
 
+/** None: instant. Snappy: about 150-200 ms. Graceful: about 300-450 ms. Auto: follows Reduce motion. */
+export type AnimationStyle = 'AUTO' | 'NONE' | 'SNAPPY' | 'GRACEFUL';
+
 export type SyncProvider = 'LOCAL' | 'GOOGLE_CLOUD' | 'WEBDAV' | 'CALDAV' | 'FOLDER';
 
 export type RestoreMode = 'MERGE_LATEST_WINS' | 'REPLACE_ALL';
@@ -127,6 +130,8 @@ export interface UserSettings {
   quietStartMinutes: number;
   quietEndMinutes: number;
   use24HourFormat: boolean;
+  /** This device's motion setting (not synced: Auto follows each device's own system setting). */
+  animationStyle: AnimationStyle;
   showSecondsInTimers: boolean;
   hasCompletedOnboarding: boolean;
   selectedFocusPacks: string[];
@@ -234,6 +239,7 @@ export function defaultUserSettings(): UserSettings {
     quietStartMinutes: 22 * 60,
     quietEndMinutes: 7 * 60,
     use24HourFormat: false,
+    animationStyle: 'AUTO',
     showSecondsInTimers: true,
     hasCompletedOnboarding: false,
     selectedFocusPacks: [],

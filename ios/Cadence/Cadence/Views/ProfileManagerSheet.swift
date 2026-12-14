@@ -13,6 +13,7 @@ struct ProfileManagerSheet: View {
     @State private var newSwatchIdx = 0
 
     @State private var showJoinForm = false
+    @Environment(\.cadenceMotion) private var motion
     @State private var joinCodeInput = ""
     @State private var joinBusy = false
     @State private var joinFeedback: String? = nil
@@ -86,7 +87,7 @@ struct ProfileManagerSheet: View {
     private func joinSection(palette: CadencePalette) -> some View {
         Section {
             Button {
-                withAnimation { showJoinForm.toggle() }
+                withAnimation(motion) { showJoinForm.toggle() }
             } label: {
                 Label("Join Shared Profile with Code", systemImage: "person.badge.plus")
                     .font(.subheadline.weight(.semibold))

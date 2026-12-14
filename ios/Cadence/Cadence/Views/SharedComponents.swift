@@ -41,7 +41,10 @@ struct UrgencyBadge: View {
             .padding(.vertical, 3)
             .background(colors.bg, in: Capsule())
             .foregroundStyle(colors.fg)
+            .animation(motion, value: urgency)
     }
+
+    @Environment(\.cadenceMotion) private var motion
 }
 
 struct QuickLogSheet: View {

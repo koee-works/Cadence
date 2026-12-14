@@ -72,7 +72,7 @@ export const CadenceArcProgressRing: React.FC<CadenceArcProgressRingProps> = ({
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
-            style={{ transition: 'stroke-dashoffset 250ms ease' }}
+            style={{ transition: 'stroke-dashoffset var(--motion-medium) var(--motion-ease)' }}
           />
         )}
       </svg>

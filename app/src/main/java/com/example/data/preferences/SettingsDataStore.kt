@@ -1,5 +1,6 @@
 package com.example.data.preferences
 
+import com.example.ui.theme.AnimationStyle
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -31,6 +32,8 @@ data class UserSettings(
     val quietStartMinutes: Int = 22 * 60,
     val quietEndMinutes: Int = 7 * 60,
     val use24HourFormat: Boolean = false,
+    /** This device's motion setting (not synced: Auto follows each device's own system setting). */
+    val animationStyle: AnimationStyle = AnimationStyle.AUTO,
     val showSecondsInTimers: Boolean = true,
     val hasCompletedOnboarding: Boolean = false,
     val selectedFocusPacks: Set<String> = emptySet(),
@@ -66,6 +69,7 @@ class SettingsDataStore(private val context: Context) {
         val QUIET_START_MINUTES = intPreferencesKey("quiet_start_minutes")
         val QUIET_END_MINUTES = intPreferencesKey("quiet_end_minutes")
         val USE_24_HOUR_FORMAT = booleanPreferencesKey("use_24_hour_format")
+        val ANIMATION_STYLE = stringPreferencesKey("animation_style")
         val SHOW_SECONDS_IN_TIMERS = booleanPreferencesKey("show_seconds_in_timers")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val SELECTED_FOCUS_PACKS = stringSetPreferencesKey("selected_focus_packs")
@@ -103,6 +107,9 @@ class SettingsDataStore(private val context: Context) {
             quietStartMinutes = prefs[Keys.QUIET_START_MINUTES] ?: (22 * 60),
             quietEndMinutes = prefs[Keys.QUIET_END_MINUTES] ?: (7 * 60),
             use24HourFormat = prefs[Keys.USE_24_HOUR_FORMAT] ?: false,
+            animationStyle = prefs[Keys.ANIMATION_STYLE]
+                ?.let { name -> AnimationStyle.entries.firstOrNull { it.name == name } }
+                ?: AnimationStyle.AUTO,
             showSecondsInTimers = prefs[Keys.SHOW_SECONDS_IN_TIMERS] ?: true,
             hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
             selectedFocusPacks = prefs[Keys.SELECTED_FOCUS_PACKS] ?: emptySet(),
@@ -197,6 +204,10 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setUse24HourFormat(enabled: Boolean) {
         context.dataStore.edit { it[Keys.USE_24_HOUR_FORMAT] = enabled }
+    }
+
+    suspend fun setAnimationStyle(style: AnimationStyle) {
+        context.dataStore.edit { it[Keys.ANIMATION_STYLE] = style.name }
     }
 
     suspend fun setShowSecondsInTimers(enabled: Boolean) {

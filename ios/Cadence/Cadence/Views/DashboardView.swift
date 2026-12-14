@@ -11,6 +11,7 @@ enum DashboardFilter: String, CaseIterable, Identifiable {
 
 struct DashboardView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.cadenceMotion) private var motion
     let store: CadenceStore
     let coordinator: SyncCoordinator
     let onOpenProfileSheet: () -> Void
@@ -126,6 +127,8 @@ struct DashboardView: View {
                                 .buttonStyle(.plain)
                             }
                         }
+                        // Cards slide into their new order as routines become due.
+                        .animation(motion, value: sortedRoutines.map(\.syncUuid))
                     }
 
                     // Recent logs

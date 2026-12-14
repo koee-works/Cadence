@@ -74,6 +74,7 @@ import com.example.notifications.NotificationHelper
 import com.example.ui.components.BackupRestorePreviewDialog
 import com.example.ui.components.DavConfigBottomSheet
 import com.example.ui.components.SyncAndBackupCard
+import com.example.ui.theme.AnimationStyle
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.theme.ThemePreference
 import com.example.ui.util.TimeFormatters
@@ -96,6 +97,7 @@ fun SettingsScreen(
     onSetQuietEndMinutes: (Int) -> Unit,
     onSetUse24HourFormat: (Boolean) -> Unit,
     onSetShowSecondsInTimers: (Boolean) -> Unit,
+    onSetAnimationStyle: (AnimationStyle) -> Unit = {},
     onOpenProfileManager: () -> Unit,
     onOpenOnboarding: () -> Unit,
     onAddFocusPack: (FocusPack) -> Unit,
@@ -305,6 +307,35 @@ fun SettingsScreen(
                                 checked = settings.showSecondsInTimers,
                                 onCheckedChange = onSetShowSecondsInTimers,
                             )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Animations", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = when (settings.animationStyle) {
+                                    AnimationStyle.AUTO -> "Snappy, or none when Android's Remove animations is on"
+                                    AnimationStyle.NONE -> "Changes happen instantly"
+                                    AnimationStyle.SNAPPY -> "Quick and crisp"
+                                    AnimationStyle.GRACEFUL -> "Slower and softer"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                val styles = AnimationStyle.entries
+                                styles.forEachIndexed { idx, style ->
+                                    SegmentedButton(
+                                        selected = settings.animationStyle == style,
+                                        onClick = { onSetAnimationStyle(style) },
+                                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = styles.size),
+                                        modifier = Modifier.testTag("animation_option_${style.name}"),
+                                    ) {
+                                        Text(style.label, maxLines = 1)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

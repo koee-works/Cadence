@@ -22,6 +22,7 @@ import {
   RestoreMode,
   RoutineItemUi,
   RoutineSummaryRow,
+  AnimationStyle,
   SyncProvider,
   Tag,
   TagSummaryRow,
@@ -149,6 +150,7 @@ interface CadenceStoreActions {
   setQuietEndMinutes: (minutes: number) => void;
   setUse24HourFormat: (enabled: boolean) => void;
   setShowSecondsInTimers: (enabled: boolean) => void;
+  setAnimationStyle: (style: AnimationStyle) => void;
   requestNotificationAccess: () => Promise<void>;
   triggerTestAlert: (quality: 'SILENT_NOTIFICATION' | 'STANDARD_NOTIFICATION' | 'ALARM') => void;
   selectSyncProvider: (provider: SyncProvider) => void;
@@ -270,6 +272,26 @@ export const CadenceProvider: React.FC<{
     }
     return undefined;
   }, [db.settings.themePreference]);
+
+  // Motion: every transition reads CSS variables set by data-motion on <html>.
+  useEffect(() => {
+    const style = db.settings.animationStyle ?? 'AUTO';
+    const applyMotion = () => {
+      const reduce =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const resolved =
+        style === 'AUTO' ? (reduce ? 'none' : 'snappy') : style.toLowerCase();
+      document.documentElement.dataset.motion = resolved;
+    };
+    applyMotion();
+    if (style === 'AUTO' && typeof window !== 'undefined') {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      mq.addEventListener('change', applyMotion);
+      return () => mq.removeEventListener('change', applyMotion);
+    }
+    return undefined;
+  }, [db.settings.animationStyle]);
 
   // 1-second ticker & due notification check
   useEffect(() => {
@@ -690,6 +712,12 @@ export const CadenceProvider: React.FC<{
         commitDb((prev) => ({
           ...prev,
           settings: { ...prev.settings, showSecondsInTimers },
+        }));
+      },
+      setAnimationStyle: (animationStyle) => {
+        commitDb((prev) => ({
+          ...prev,
+          settings: { ...prev.settings, animationStyle },
         }));
       },
       requestNotificationAccess: async () => {

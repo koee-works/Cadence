@@ -2,8 +2,6 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.EventLogEntity
 import com.example.data.local.entity.TagEntity
+import com.example.ui.theme.LocalCadenceMotion
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.util.RoutineIcons
@@ -366,10 +365,7 @@ fun CollapsibleTimelineEventCard(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
             .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = LocalCadenceMotion.current.medium(),
             )
             .clickable(onClick = onToggleExpand)
             .testTag("log_entry_${log.id}"),
@@ -462,7 +458,11 @@ fun CollapsibleTimelineEventCard(
                 }
             }
 
-            AnimatedVisibility(visible = expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = LocalCadenceMotion.current.expandIn(),
+                exit = LocalCadenceMotion.current.collapseOut(),
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

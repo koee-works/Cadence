@@ -212,6 +212,7 @@ fun CadenceApp(
     CadenceTheme(
         themePreference = uiState.settings.themePreference,
         dynamicColor = uiState.settings.useDynamicColor,
+        animationStyle = uiState.settings.animationStyle,
     ) {
         if (uiState.isLoading) {
             Surface(modifier = Modifier.fillMaxSize()) {}
@@ -385,6 +386,7 @@ fun CadenceApp(
                                 onSetQuietEndMinutes = viewModel::setQuietEndMinutes,
                                 onSetUse24HourFormat = viewModel::setUse24HourFormat,
                                 onSetShowSecondsInTimers = viewModel::setShowSecondsInTimers,
+                                onSetAnimationStyle = viewModel::setAnimationStyle,
                                 onOpenProfileManager = { showProfileSheet = true },
                                 onOpenOnboarding = viewModel::reopenOnboarding,
                                 onAddFocusPack = viewModel::addFocusPackAsProfile,
