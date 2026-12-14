@@ -21,6 +21,9 @@ enum RoutineScheduleEngine {
             )
         case .afterDependency, .manualOnly:
             return nil
+        case .setTimes:
+            // Needs the routine's logs: CadenceStore.refreshSetTimesDue works it out.
+            return nil
         }
     }
 
@@ -41,6 +44,8 @@ enum RoutineScheduleEngine {
             )
         case .afterDependency, .manualOnly:
             return nil
+        case .setTimes:
+            return routine.setTimesSchedule.flatMap { SetTimesEngine.nextSlot($0, after: nowMillis) }
         }
     }
 

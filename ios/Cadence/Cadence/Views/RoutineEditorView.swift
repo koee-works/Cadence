@@ -21,6 +21,7 @@ struct RoutineEditorView: View {
     @State private var customReminderText: String
     @State private var isActive: Bool
     @State private var selectedTagUuids: Set<String>
+    @State private var setTimes: SetTimesSchedule
 
     init(existing: RoutineModel?, store: CadenceStore) {
         self.existing = existing
@@ -42,6 +43,7 @@ struct RoutineEditorView: View {
         _customReminderText = State(initialValue: existing?.customReminderText ?? "")
         _isActive = State(initialValue: existing?.isActive ?? true)
         _selectedTagUuids = State(initialValue: Set(existing?.tagSyncUuids ?? []))
+        _setTimes = State(initialValue: existing?.setTimesSchedule ?? SetTimesSchedule())
     }
 
     var body: some View {
@@ -124,6 +126,10 @@ struct RoutineEditorView: View {
                         )
                     }
 
+                    if ruleType == .setTimes {
+                        SetTimesEditorRows(schedule: $setTimes, use24Hour: store.settings.use24HourFormat)
+                    }
+
                     if ruleType == .afterDependency {
                         let parentCandidates = store.activeRoutines.filter { $0.syncUuid != existing?.syncUuid }
                         Picker("Triggers After", selection: $dependsOnSyncUuid) {
@@ -200,11 +206,15 @@ struct RoutineEditorView: View {
                             reminderOffsetMinutes: reminderOffsetMinutes,
                             customReminderText: customReminderText,
                             isActive: isActive,
-                            tagSyncUuids: Array(selectedTagUuids)
+                            tagSyncUuids: Array(selectedTagUuids),
+                            setTimes: ruleType == .setTimes ? setTimes : nil
                         )
                         dismiss()
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(
+                        name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                            (ruleType == .setTimes && setTimes.problem != nil)
+                    )
                     .fontWeight(.semibold)
                 }
             }

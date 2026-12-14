@@ -70,9 +70,17 @@ final class CadenceStore {
     func startTicker() {
         tickerTask?.cancel()
         tickerTask = Task { [weak self] in
+            var ticks = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                self?.nowMillis = TimeFormatters.nowMillis
+                guard let self else { return }
+                self.nowMillis = TimeFormatters.nowMillis
+                ticks += 1
+                // At Set Times routines move on when a slot is missed, with no change to trigger it.
+                if ticks % 15 == 0, self.refreshSetTimesDue() {
+                    try? self.modelContext.save()
+                    self.notificationManager.rescheduleAll(routines: self.allRoutines, settings: self.settings)
+                }
             }
         }
     }
@@ -250,12 +258,25 @@ final class CadenceStore {
         reminderOffsetMinutes: Int,
         customReminderText: String,
         isActive: Bool,
-        tagSyncUuids: [String]
+        tagSyncUuids: [String],
+        setTimes: SetTimesSchedule? = nil
     ) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !activeProfileSyncUuid.isEmpty else { return }
         let now = TimeFormatters.nowMillis
+        // At Set Times: changing the schedule restarts the tally; other edits keep it.
+        func storedSchedule(previous: SetTimesSchedule?) -> String? {
+            guard ruleType == .setTimes, var incoming = setTimes, incoming.problem == nil else { return nil }
+            if let previous, !incoming.scheduleDiffers(from: previous) {
+                incoming.editedAtMillis = previous.editedAtMillis
+            } else {
+                incoming.editedAtMillis = now
+            }
+            incoming.tallyResetAtMillis = previous?.tallyResetAtMillis
+            return incoming.toJsonString()
+        }
         if let existingUuid, let existing = allRoutines.first(where: { $0.syncUuid == existingUuid }) {
+            if let json = storedSchedule(previous: existing.setTimesSchedule) { existing.setTimesJson = json }
             let timingChanged = existing.ruleType != ruleType ||
                 existing.intervalMinutes != intervalMinutes ||
                 existing.loopWindowStartMinutes != loopWindowStartMinutes ||
@@ -307,7 +328,8 @@ final class CadenceStore {
                 isActive: isActive,
                 tagSyncUuids: tagSyncUuids,
                 createdAtMillis: now,
-                updatedAtMillis: now
+                updatedAtMillis: now,
+                setTimesJson: storedSchedule(previous: nil)
             )
             created.nextDueAtMillis = RoutineScheduleEngine.computeInitialNextDue(routine: created, nowMillis: now)
             modelContext.insert(created)
@@ -684,7 +706,49 @@ final class CadenceStore {
     private func persistAndNotify() {
         try? modelContext.save()
         refreshFromSwiftData()
+        if refreshSetTimesDue() { try? modelContext.save() }
         notificationManager.rescheduleAll(routines: allRoutines, settings: settings)
         onDataChanged()
+    }
+
+    /// Log times for a routine.
+    func logMillis(for routineSyncUuid: String) -> [Int64] {
+        allLogs.filter { $0.routineSyncUuid == routineSyncUuid }.map(\.loggedAtMillis)
+    }
+
+    /// Slots, missed tally and the current slot for an At Set Times routine.
+    func setTimesStatus(for routine: RoutineModel) -> SetTimesStatus? {
+        routine.evaluateSetTimes(logMillis: logMillis(for: routine.syncUuid), nowMillis: nowMillis)
+    }
+
+    /// Brings At Set Times routines' nextDueAtMillis up to date with their logs: the current
+    /// slot's time, or nil once a one-off schedule has finished. Missed slots move the routine
+    /// on without any change, so this also runs on the ticker. Returns true if anything changed.
+    @discardableResult
+    func refreshSetTimesDue(nowMillis: Int64 = TimeFormatters.nowMillis) -> Bool {
+        var changed = false
+        for routine in allRoutines where routine.ruleType == .setTimes {
+            let due = routine.isActive
+                ? routine.evaluateSetTimes(logMillis: logMillis(for: routine.syncUuid), nowMillis: nowMillis)?.current?.atMillis
+                : nil
+            if due != routine.nextDueAtMillis {
+                routine.nextDueAtMillis = due
+                // A snooze ends once the slot it was for is over.
+                routine.snoozedUntilMillis = nil
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    /// "Reset tally": stop counting missed slots before now.
+    func resetSetTimesTally(_ routineSyncUuid: String) {
+        guard let routine = allRoutines.first(where: { $0.syncUuid == routineSyncUuid }),
+              var schedule = routine.setTimesSchedule else { return }
+        let now = TimeFormatters.nowMillis
+        schedule.tallyResetAtMillis = now
+        routine.setTimesJson = schedule.toJsonString()
+        routine.updatedAtMillis = now
+        persistAndNotify()
     }
 }

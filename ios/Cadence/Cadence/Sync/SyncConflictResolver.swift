@@ -195,13 +195,14 @@ enum SyncConflictResolver {
         }
 
         var merged = CadenceSyncSnapshot()
-        merged.schemaVersion = CadenceSyncSnapshot.currentSchemaVersion
         merged.exportedAtMillis = ranked.map(\.exportedAtMillis).max() ?? 0
         merged.deviceId = deviceId
         merged.settings = ranked.last(where: { $0.settings != nil })?.settings
         merged.profiles = mergeRecords(ranked, { $0.profiles }, uuid: { $0.syncUuid }, updatedAt: { $0.updatedAtMillis }, tombstones: tombstones)
         merged.tags = mergeRecords(ranked, { $0.tags }, uuid: { $0.syncUuid }, updatedAt: { $0.updatedAtMillis }, tombstones: tombstones)
         merged.routines = mergeRecords(ranked, { $0.routines }, uuid: { $0.syncUuid }, updatedAt: { $0.updatedAtMillis }, tombstones: tombstones)
+        // As in exportSnapshot: schema 2 only once a routine needs it.
+        merged.schemaVersion = CadenceSyncSnapshot.schema(for: merged.routines)
         merged.eventLogs = mergeRecords(ranked, { $0.eventLogs }, uuid: { $0.syncUuid }, updatedAt: { $0.updatedAtMillis }, tombstones: tombstones)
         merged.tombstones = tombstones.values.sorted { utf16Less($0.syncUuid, $1.syncUuid) }
         return merged

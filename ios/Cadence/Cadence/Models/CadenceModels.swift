@@ -6,6 +6,7 @@ enum ScheduleRuleType: String, Codable, CaseIterable, Identifiable {
     case dailyLoop = "DAILY_LOOP"
     case afterDependency = "AFTER_DEPENDENCY"
     case manualOnly = "MANUAL_ONLY"
+    case setTimes = "SET_TIMES"
 
     var id: String { rawValue }
 
@@ -15,6 +16,7 @@ enum ScheduleRuleType: String, Codable, CaseIterable, Identifiable {
         case .dailyLoop: return "Loop in Day"
         case .afterDependency: return "Dependent Chain"
         case .manualOnly: return "On-Demand"
+        case .setTimes: return "At Set Times"
         }
     }
 
@@ -24,6 +26,7 @@ enum ScheduleRuleType: String, Codable, CaseIterable, Identifiable {
         case .dailyLoop: return "Repeats across a daily active window (e.g., 8 AM – 8 PM)"
         case .afterDependency: return "Starts automatically once a prerequisite activity is completed"
         case .manualOnly: return "Log whenever needed without automatic countdowns"
+        case .setTimes: return "Due at chosen times on chosen days (e.g., 8 AM and 8 PM on weekdays)"
         }
     }
 }
@@ -321,6 +324,8 @@ final class RoutineModel {
     var tagSyncUuids: [String]
     var createdAtMillis: Int64
     var updatedAtMillis: Int64
+    /// At Set Times schedule as JSON (SetTimesSchedule.toJsonString), when ruleType is setTimes.
+    var setTimesJson: String? = nil
 
     var ruleType: ScheduleRuleType {
         get { ScheduleRuleType(rawValue: ruleTypeRaw) ?? .afterCompletion }
@@ -363,7 +368,8 @@ final class RoutineModel {
         snoozedUntilMillis: Int64? = nil,
         tagSyncUuids: [String] = [],
         createdAtMillis: Int64 = Int64(Date().timeIntervalSince1970 * 1000),
-        updatedAtMillis: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+        updatedAtMillis: Int64 = Int64(Date().timeIntervalSince1970 * 1000),
+        setTimesJson: String? = nil
     ) {
         self.syncUuid = syncUuid
         self.profileSyncUuid = profileSyncUuid
@@ -371,6 +377,7 @@ final class RoutineModel {
         self.notes = notes
         self.iconKey = iconKey
         self.colorArgb = colorArgb
+        self.setTimesJson = setTimesJson
         self.ruleTypeRaw = ruleType.rawValue
         self.intervalMinutes = intervalMinutes
         self.loopWindowStartMinutes = loopWindowStartMinutes

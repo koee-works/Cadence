@@ -17,6 +17,7 @@ struct CalDavTodoItem: Sendable {
     var iconKey: String?
     var alertQuality: AlertQuality?
     var isActive: Bool?
+    var setTimes: SetTimesSchedule? = nil
 }
 
 enum ICalVTodoCodec {
@@ -104,6 +105,9 @@ enum ICalVTodoCodec {
         lines.append("X-CADENCE-SYNC-UUID:\(routine.syncUuid)")
         lines.append("X-CADENCE-PROFILE-NAME:\(escapeText(profileName))")
         lines.append("X-CADENCE-RULE:\(routine.ruleTypeRaw)")
+        if routine.ruleType == .setTimes, let setTimes = routine.setTimesSchedule {
+            lines.append("X-CADENCE-SET-TIMES:\(escapeText(setTimes.toJsonString()))")
+        }
         lines.append("X-CADENCE-INTERVAL:\(routine.intervalMinutes)")
         lines.append("X-CADENCE-ICON:\(routine.iconKey)")
         lines.append("X-CADENCE-COLOR:\(routine.colorArgb)")
@@ -175,7 +179,10 @@ enum ICalVTodoCodec {
             .filter { !$0.isEmpty }
 
         let profileName = props["X-CADENCE-PROFILE-NAME"].map(unescapeText)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ruleType = props["X-CADENCE-RULE"].flatMap { ScheduleRuleType(rawValue: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        let setTimes = props["X-CADENCE-SET-TIMES"].flatMap { SetTimesSchedule.sanitize(unescapeText($0)) }
+        var ruleType = props["X-CADENCE-RULE"].flatMap { ScheduleRuleType(rawValue: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        // A rule we can't run without its schedule falls back to On-Demand.
+        if ruleType == .setTimes && setTimes == nil { ruleType = .manualOnly }
         let interval = props["X-CADENCE-INTERVAL"].flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
         let colorArgb = props["X-CADENCE-COLOR"].flatMap { Int64($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
         let iconKey = props["X-CADENCE-ICON"]?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -203,7 +210,8 @@ enum ICalVTodoCodec {
             colorArgb: colorArgb,
             iconKey: (iconKey?.isEmpty == false) ? iconKey : nil,
             alertQuality: alertQuality,
-            isActive: isActive
+            isActive: isActive,
+            setTimes: setTimes
         )
     }
 

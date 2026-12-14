@@ -344,7 +344,8 @@ final class SyncCoordinator {
                     isActive: item.isActive ?? (item.status != "CANCELLED"),
                     nextDueAtMillis: item.dueAtMillis,
                     lastLoggedAtMillis: item.completedAtMillis,
-                    updatedAtMillis: max(item.lastModifiedMillis, TimeFormatters.nowMillis)
+                    updatedAtMillis: max(item.lastModifiedMillis, TimeFormatters.nowMillis),
+                    setTimesJson: item.setTimes?.toJsonString()
                 )
                 store.modelContext.insert(created)
                 inserted += 1

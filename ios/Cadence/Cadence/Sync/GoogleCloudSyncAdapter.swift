@@ -424,6 +424,10 @@ final class GoogleCloudSyncAdapter {
                 if let nextDue = r.nextDueAtMillis { payload["nextDueAtMillis"] = nextDue }
                 if let lastLogged = r.lastLoggedAtMillis { payload["lastLoggedAtMillis"] = lastLogged }
                 if let snoozed = r.snoozedUntilMillis { payload["snoozedUntilMillis"] = snoozed }
+                // Only SET_TIMES routines carry the key, so other routines still sync under older rules.
+                if r.ruleType == ScheduleRuleType.setTimes.rawValue, let setTimes = r.setTimes {
+                    payload["setTimes"] = setTimes.toDictionary()
+                }
                 try await ref.setData(payload)
             } else {
                 var updatePayload: [String: Any] = [
@@ -454,6 +458,9 @@ final class GoogleCloudSyncAdapter {
                     updatePayload["memberUids"] = Array(NSOrderedSet(array: sp.memberUids + [uid])).compactMap { $0 as? String }.prefix(20).map { $0 }
                 } else {
                     updatePayload["profileSyncUuid"] = r.profileSyncUuid
+                }
+                if r.ruleType == ScheduleRuleType.setTimes.rawValue, let setTimes = r.setTimes {
+                    updatePayload["setTimes"] = setTimes.toDictionary()
                 }
                 try await ref.updateData(updatePayload)
             }
@@ -892,6 +899,12 @@ final class GoogleCloudSyncAdapter {
     private func parseRoutineDoc(_ doc: DocumentSnapshot) -> SyncRoutineRecord? {
         guard let profileSyncUuid = doc.get("profileSyncUuid") as? String,
               let name = doc.get("name") as? String else { return nil }
+        let setTimes = SetTimesSchedule.sanitize(doc.get("setTimes"))
+        var ruleType = (doc.get("ruleType") as? String) ?? ScheduleRuleType.afterCompletion.rawValue
+        // A rule we can't run without its schedule falls back to On-Demand.
+        if ruleType == ScheduleRuleType.setTimes.rawValue && setTimes == nil {
+            ruleType = ScheduleRuleType.manualOnly.rawValue
+        }
         return SyncRoutineRecord(
             syncUuid: (doc.get("syncUuid") as? String) ?? doc.documentID,
             profileSyncUuid: profileSyncUuid,
@@ -899,7 +912,7 @@ final class GoogleCloudSyncAdapter {
             notes: (doc.get("notes") as? String) ?? "",
             iconKey: (doc.get("iconKey") as? String) ?? "schedule",
             colorArgb: int64Field(doc.get("colorArgb")) ?? CadenceTagPalette.colorArgb(at: 0),
-            ruleType: (doc.get("ruleType") as? String) ?? ScheduleRuleType.afterCompletion.rawValue,
+            ruleType: ruleType,
             intervalMinutes: (doc.get("intervalMinutes") as? Int) ?? 180,
             loopWindowStartMinutes: (doc.get("loopWindowStartMinutes") as? Int) ?? 7 * 60,
             loopWindowEndMinutes: (doc.get("loopWindowEndMinutes") as? Int) ?? 21 * 60,
@@ -915,7 +928,8 @@ final class GoogleCloudSyncAdapter {
             snoozedUntilMillis: int64Field(doc.get("snoozedUntilMillis")),
             tagSyncUuids: (doc.get("tagSyncUuids") as? [String]) ?? [],
             createdAtMillis: int64Field(doc.get("createdAtMillis")) ?? 0,
-            updatedAtMillis: int64Field(doc.get("updatedAtMillis")) ?? 0
+            updatedAtMillis: int64Field(doc.get("updatedAtMillis")) ?? 0,
+            setTimes: setTimes
         )
     }
 
