@@ -25,6 +25,7 @@ import {
 } from '../src/storage/localDb';
 import { decodeBackupJson, encodeBackupJson } from '../src/sync/backupJsonCodec';
 import { exportSnapshot } from '../src/sync/syncSnapshotStore';
+import { encodeVTodo, parseVTodos } from '../src/sync/calDavSyncAdapter';
 import { TAG_PALETTE } from '../src/utils/colorCodec';
 
 // Mirrored by SetTimesScheduleTest.kt. Keep the cases in step.
@@ -284,4 +285,12 @@ test('sanitizeSetTimes drops values out of range', () => {
   assert.equal(s.graceMinutes, 0);
   assert.equal(sanitizeSetTimes({ timesMinutes: [] }), null);
   assert.equal(sanitizeSetTimes('daily'), null);
+});
+
+test('schedules survive CalDAV', () => {
+  const saved = setTimesRoutine({ timesMinutes: [8 * 60, 13 * 60], pattern: 'DAYS_OF_WEEK', daysOfWeek: 0b0010101 }, at(2026, 12, 14));
+  const [todo] = parseVTodos(encodeVTodo(saved.state.routines[0], [], 'Personal', at(2026, 12, 14)));
+  assert.equal(todo.ruleType, 'SET_TIMES');
+  assert.deepEqual(todo.setTimes?.timesMinutes, [480, 780]);
+  assert.equal(todo.setTimes?.daysOfWeek, 0b0010101);
 });
