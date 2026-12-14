@@ -33,6 +33,8 @@
     "src/sync/folderSyncEngine.ts",
     "tests/fileSystemSyncFolder.test.ts",
     "tests/fakeDirectoryHandle.ts",
-    "src/sync/fileSystemSyncFolder.ts"
+    "src/sync/fileSystemSyncFolder.ts",
+    "tests/inviteCodes.test.ts",
+    "src/sync/inviteCodes.ts"
   ]
 }

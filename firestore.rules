@@ -314,6 +314,8 @@ service cloud.firestore {
              data.createdAtMillis is int && data.createdAtMillis >= 0 &&
              data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
              (!('packKey' in data) || (data.packKey is string && data.packKey.size() >= 1 && data.packKey.size() <= 64)) &&
+             // Shown to the owner; the invite's own expiresAt is what's enforced.
+             (!('inviteExpiresAtMillis' in data) || data.inviteExpiresAtMillis is int) &&
              isValidServerTimestamps(data);
     }
 
@@ -463,9 +465,11 @@ service cloud.firestore {
     match /sharedProfiles/{profileSyncId} {
       // List queries must filter with .whereArrayContains("memberUids", uid).
       allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      // Members can read it. Anyone signed in may also learn that an ID has no shared
+      // profile yet, which apps check before sharing a profile for the first time.
       allow get: if isSignedIn() &&
                     isValidId(profileSyncId) &&
-                    request.auth.uid in resource.data.memberUids;
+                    (resource == null || request.auth.uid in resource.data.memberUids);
       allow create: if isSignedIn() &&
                        isValidId(profileSyncId) &&
                        incoming().ownerUid == request.auth.uid &&
@@ -475,7 +479,7 @@ service cloud.firestore {
                          'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
-                         'syncUuid', 'ownerUid', 'inviteCode', 'memberUids', 'memberNames',
+                         'syncUuid', 'ownerUid', 'inviteCode', 'inviteExpiresAtMillis', 'memberUids', 'memberNames',
                          'name', 'iconKey', 'colorArgb', 'packKey', 'createdAtMillis', 'updatedAtMillis',
                          'createdAt', 'updatedAt'
                        ]) &&
@@ -493,7 +497,7 @@ service cloud.firestore {
                            existing().ownerUid == request.auth.uid &&
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'name', 'iconKey', 'colorArgb', 'packKey',
-                             'inviteCode', 'memberUids', 'memberNames',
+                             'inviteCode', 'inviteExpiresAtMillis', 'memberUids', 'memberNames',
                              'updatedAtMillis', 'updatedAt'
                            ]) &&
                            // Removing a member retires the current invite code.

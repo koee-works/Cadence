@@ -71,6 +71,7 @@ export function exportSnapshot(
       isShared: p.isShared,
       ownerUid: p.ownerUid,
       inviteCode: p.inviteCode,
+      inviteExpiresAtMillis: p.inviteExpiresAtMillis ?? null,
       memberUids: [...p.memberUids],
       memberNames: { ...p.memberNames },
     })),
@@ -239,6 +240,7 @@ export function mergeSnapshot(
         isShared: rp.isShared,
         ownerUid: rp.ownerUid,
         inviteCode: rp.inviteCode,
+        inviteExpiresAtMillis: rp.inviteExpiresAtMillis ?? null,
         memberUids: [...rp.memberUids],
         memberNames: { ...rp.memberNames },
       });
@@ -255,6 +257,7 @@ export function mergeSnapshot(
         isShared: rp.isShared,
         ownerUid: rp.ownerUid,
         inviteCode: rp.inviteCode,
+        inviteExpiresAtMillis: rp.inviteExpiresAtMillis ?? null,
         memberUids: [...rp.memberUids],
         memberNames: { ...rp.memberNames },
       });
@@ -264,13 +267,16 @@ export function mergeSnapshot(
       (!local.isShared ||
         !sameStringArray(rp.memberUids, local.memberUids) ||
         !sameRecord(rp.memberNames, local.memberNames) ||
-        rp.inviteCode !== local.inviteCode)
+        rp.inviteCode !== local.inviteCode ||
+        (rp.inviteExpiresAtMillis ?? null) !== (local.inviteExpiresAtMillis ?? null))
     ) {
       profilesByUuid.set(rp.syncUuid, {
         ...local,
         isShared: rp.isShared,
         ownerUid: rp.ownerUid ?? local.ownerUid,
-        inviteCode: rp.inviteCode ?? local.inviteCode,
+        // The cloud decides the current code: none after it's used, revoked, or retired.
+        inviteCode: rp.inviteCode,
+        inviteExpiresAtMillis: rp.inviteExpiresAtMillis ?? null,
         memberUids: rp.memberUids.length > 0 ? [...rp.memberUids] : local.memberUids,
         memberNames:
           Object.keys(rp.memberNames).length > 0 ? { ...rp.memberNames } : local.memberNames,
@@ -591,6 +597,7 @@ export function replaceWithSnapshot(
       isShared: p.isShared,
       ownerUid: p.ownerUid,
       inviteCode: p.inviteCode,
+      inviteExpiresAtMillis: p.inviteExpiresAtMillis ?? null,
       memberUids: [...p.memberUids],
       memberNames: { ...p.memberNames },
     });

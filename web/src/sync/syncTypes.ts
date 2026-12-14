@@ -41,6 +41,8 @@ export interface SyncProfileRecord {
   isShared: boolean;
   ownerUid: string | null;
   inviteCode: string | null;
+  /** When the current invite code stops working (owner-facing; enforced by the rules). */
+  inviteExpiresAtMillis?: number | null;
   memberUids: string[];
   memberNames: Record<string, string>;
 }

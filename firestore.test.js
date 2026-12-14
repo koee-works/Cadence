@@ -737,12 +737,19 @@ test("Invite keycards: owner-only, expiring, single-use, and retired when a memb
   const CAROL_UID = "carol_cadence_789";
   const assert = require("node:assert/strict");
 
+  // Before sharing, the app checks whether the shared profile already exists
+  const before = await assertSucceeds(aliceDb.collection("sharedProfiles").doc("sp-leo").get());
+  assert.equal(before.exists, false);
+
   await assertSucceeds(
     aliceDb
       .collection("sharedProfiles")
       .doc("sp-leo")
       .set(validSharedProfileDoc(ALICE_UID, "sp-leo", "H7K9-M2PQ", [ALICE_UID], { [ALICE_UID]: "Alice" }, created))
   );
+
+  // Once it exists, non-members still can't read it
+  await assertFails(bobDb.collection("sharedProfiles").doc("sp-leo").get());
 
   // Invites must expire within 24 hours (plus an hour of clock slack), and not in the past
   await assertFails(
