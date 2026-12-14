@@ -3,8 +3,6 @@ package com.example.ui.screens
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -72,6 +70,7 @@ import com.example.ui.components.DayHourRow
 import com.example.ui.components.DayRibbonPill
 import com.example.ui.components.EditCompletedLogDialog
 import com.example.ui.components.TagChipPill
+import com.example.ui.theme.LocalCadenceMotion
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.util.RoutineIcons
 import com.example.ui.util.TimeFormatters
@@ -514,10 +513,7 @@ private fun CollapsibleDayInsightsCard(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
             .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = LocalCadenceMotion.current.medium(),
             )
             .clickable(onClick = onToggleExpand)
             .testTag("toggle_day_insights"),
@@ -577,7 +573,11 @@ private fun CollapsibleDayInsightsCard(
                 }
             }
 
-            AnimatedVisibility(visible = expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = LocalCadenceMotion.current.expandIn(),
+                exit = LocalCadenceMotion.current.collapseOut(),
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (uiState.dayTagSummary.isNotEmpty()) {
                         FlowRow(

@@ -2,9 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -90,6 +88,7 @@ import com.example.data.local.entity.ScheduleRuleType
 import com.example.data.local.entity.TagEntity
 import com.example.domain.engine.RoutineScheduleEngine
 import com.example.domain.engine.RoutineUrgency
+import com.example.ui.theme.LocalCadenceMotion
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.TagPalette
@@ -110,7 +109,7 @@ fun CadenceArcProgressRing(
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = LocalCadenceMotion.current.medium(),
         label = "arc_progress",
     )
 
@@ -276,7 +275,7 @@ fun RoutineTimerCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
+            .animateContentSize(animationSpec = LocalCadenceMotion.current.medium())
             .clip(MaterialTheme.shapes.large)
             .clickable(onClick = onToggleExpand)
             .testTag("routine_card_${routine.id}"),
@@ -468,7 +467,11 @@ fun RoutineTimerCard(
                 }
             }
 
-            AnimatedVisibility(visible = expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = LocalCadenceMotion.current.expandIn(),
+                exit = LocalCadenceMotion.current.collapseOut(),
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (item.effectiveDueMillis != null) {
                         Surface(

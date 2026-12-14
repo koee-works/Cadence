@@ -2,8 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,6 +64,7 @@ import com.example.ui.components.TagChipPill
 import com.example.ui.components.TagEditorDialog
 import com.example.ui.components.UrgencyPill
 import com.example.ui.components.describeRuleSummary
+import com.example.ui.theme.LocalCadenceMotion
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.util.RoutineIcons
 import com.example.ui.util.TimeFormatters
@@ -237,7 +236,7 @@ fun RoutinesAndTagsScreen(
                             border = BorderStroke(1.dp, extended.cardBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
+                                .animateContentSize(animationSpec = LocalCadenceMotion.current.medium())
                                 .clip(MaterialTheme.shapes.large)
                                 .clickable {
                                     expandedRoutineIds = if (isExpanded) {
@@ -313,7 +312,11 @@ fun RoutinesAndTagsScreen(
                                     }
                                 }
 
-                                AnimatedVisibility(visible = isExpanded) {
+                                AnimatedVisibility(
+                visible = isExpanded,
+                enter = LocalCadenceMotion.current.expandIn(),
+                exit = LocalCadenceMotion.current.collapseOut(),
+            ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text(
                                             text = describeRuleSummary(item, uiState.settings.use24HourFormat),

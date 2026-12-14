@@ -3,8 +3,6 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -58,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.FocusPack
+import com.example.ui.theme.LocalCadenceMotion
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.theme.TagPalette
 import com.example.ui.util.RoutineIcons
@@ -182,6 +181,7 @@ fun OnboardingScreen(
                         } else {
                             extended.cardSurface
                         },
+                        animationSpec = LocalCadenceMotion.current.short(),
                         label = "pack_bg",
                     )
 
@@ -195,7 +195,7 @@ fun OnboardingScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
+                            .animateContentSize(animationSpec = LocalCadenceMotion.current.medium())
                             .clip(MaterialTheme.shapes.large)
                             .clickable {
                                 selectedPacks = if (isSelected) selectedPacks - pack else selectedPacks + pack
@@ -256,7 +256,11 @@ fun OnboardingScreen(
                                 }
                             }
 
-                            AnimatedVisibility(visible = isExpanded) {
+                            AnimatedVisibility(
+                visible = isExpanded,
+                enter = LocalCadenceMotion.current.expandIn(),
+                exit = LocalCadenceMotion.current.collapseOut(),
+            ) {
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),

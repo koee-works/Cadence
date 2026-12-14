@@ -679,6 +679,10 @@ class CadenceViewModel(
         viewModelScope.launch { settingsDataStore.setUse24HourFormat(enabled) }
     }
 
+    fun setAnimationStyle(style: com.example.ui.theme.AnimationStyle) {
+        viewModelScope.launch { settingsDataStore.setAnimationStyle(style) }
+    }
+
     fun setShowSecondsInTimers(enabled: Boolean) {
         viewModelScope.launch { settingsDataStore.setShowSecondsInTimers(enabled) }
     }

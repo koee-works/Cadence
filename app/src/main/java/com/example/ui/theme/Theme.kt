@@ -156,6 +156,7 @@ enum class ThemePreference {
 fun CadenceTheme(
     themePreference: ThemePreference = ThemePreference.SYSTEM,
     dynamicColor: Boolean = false,
+    animationStyle: AnimationStyle = AnimationStyle.AUTO,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themePreference) {
@@ -184,7 +185,12 @@ fun CadenceTheme(
         baseExtended
     }
 
-    CompositionLocalProvider(LocalCadenceColors provides extendedColors) {
+    val motion = CadenceMotion.of(animationStyle, rememberSystemAnimationsOff())
+
+    CompositionLocalProvider(
+        LocalCadenceColors provides extendedColors,
+        LocalCadenceMotion provides motion,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = CadenceTypography,

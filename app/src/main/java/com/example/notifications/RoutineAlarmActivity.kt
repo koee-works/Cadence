@@ -45,6 +45,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +62,7 @@ import com.example.ui.theme.CadenceTheme
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.theme.ThemePreference
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class RoutineAlarmActivity : ComponentActivity() {
@@ -105,7 +108,11 @@ class RoutineAlarmActivity : ComponentActivity() {
         }
 
         setContent {
-            CadenceTheme(themePreference = themePref) {
+            val animationStyle by remember(app) {
+                app?.settingsDataStore?.settingsFlow?.map { it.animationStyle }
+                    ?: kotlinx.coroutines.flow.flowOf(com.example.ui.theme.AnimationStyle.AUTO)
+            }.collectAsState(initial = com.example.ui.theme.AnimationStyle.AUTO)
+            CadenceTheme(themePreference = themePref, animationStyle = animationStyle) {
                 RoutineAlarmScreen(
                     routineName = routineName,
                     alertBody = alertBody,
@@ -187,16 +194,19 @@ private fun RoutineAlarmScreen(
     onDismiss: () -> Unit,
 ) {
     val extended = LocalCadenceColors.current
+    val motion = com.example.ui.theme.LocalCadenceMotion.current
     val pulseTransition = rememberInfiniteTransition(label = "alarm_pulse")
-    val pulseScale by pulseTransition.animateFloat(
+    val animatedPulse by pulseTransition.animateFloat(
         initialValue = 0.94f,
         targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850),
+            animation = tween(durationMillis = motion.pulseMillis.coerceAtLeast(1)),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "alarm_ring_scale",
     )
+    // With motion off the ring stays still; the sound and vibration still get attention.
+    val pulseScale = if (motion.enabled) animatedPulse else 1f
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
