@@ -90,6 +90,8 @@ data class ProfileEntity(
     val isShared: Boolean = false,
     val ownerUid: String? = null,
     val inviteCode: String? = null,
+    /** When [inviteCode] stops working; shown to the owner, enforced by the Firestore rules. */
+    val inviteExpiresAtMillis: Long? = null,
     val memberUidsCsv: String = "",
     val memberNamesJson: String = "",
 ) {

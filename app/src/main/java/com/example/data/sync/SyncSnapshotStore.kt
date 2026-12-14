@@ -77,6 +77,7 @@ class SyncSnapshotStore(
                     isShared = p.isShared,
                     ownerUid = p.ownerUid,
                     inviteCode = p.inviteCode,
+                    inviteExpiresAtMillis = p.inviteExpiresAtMillis,
                     memberUids = p.memberUidsList(),
                     memberNames = p.memberNamesMap(),
                 )
@@ -203,6 +204,7 @@ class SyncSnapshotStore(
                     isShared = remoteP.isShared,
                     ownerUid = remoteP.ownerUid,
                     inviteCode = remoteP.inviteCode,
+                    inviteExpiresAtMillis = remoteP.inviteExpiresAtMillis,
                     memberUidsCsv = encodedMembers,
                     memberNamesJson = encodedMemberNames,
                 )
@@ -221,17 +223,20 @@ class SyncSnapshotStore(
                     isShared = remoteP.isShared,
                     ownerUid = remoteP.ownerUid,
                     inviteCode = remoteP.inviteCode,
+                    inviteExpiresAtMillis = remoteP.inviteExpiresAtMillis,
                     memberUidsCsv = encodedMembers,
                     memberNamesJson = encodedMemberNames,
                 )
                 profileDao.updateProfile(updatedEntity)
                 localProfilesByUuid[remoteP.syncUuid] = updatedEntity
                 updated++
-            } else if (remoteP.isShared && (!local.isShared || remoteP.memberUids != local.memberUidsList() || remoteP.memberNames != local.memberNamesMap() || remoteP.inviteCode != local.inviteCode)) {
+            } else if (remoteP.isShared && (!local.isShared || remoteP.memberUids != local.memberUidsList() || remoteP.memberNames != local.memberNamesMap() || remoteP.inviteCode != local.inviteCode || remoteP.inviteExpiresAtMillis != local.inviteExpiresAtMillis)) {
                 val syncedMembership = local.copy(
                     isShared = remoteP.isShared,
                     ownerUid = remoteP.ownerUid ?: local.ownerUid,
-                    inviteCode = remoteP.inviteCode ?: local.inviteCode,
+                    // The cloud decides the current code: none after it's used, revoked, or retired.
+                    inviteCode = remoteP.inviteCode,
+                    inviteExpiresAtMillis = remoteP.inviteExpiresAtMillis,
                     memberUidsCsv = encodedMembers.ifBlank { local.memberUidsCsv },
                     memberNamesJson = encodedMemberNames.ifBlank { local.memberNamesJson },
                 )
@@ -515,6 +520,7 @@ class SyncSnapshotStore(
                     isShared = p.isShared,
                     ownerUid = p.ownerUid,
                     inviteCode = p.inviteCode,
+                    inviteExpiresAtMillis = p.inviteExpiresAtMillis,
                     memberUidsCsv = SharedProfileCodec.encodeMemberUids(p.memberUids),
                     memberNamesJson = SharedProfileCodec.encodeMemberNames(p.memberNames),
                 ),

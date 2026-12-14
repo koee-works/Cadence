@@ -70,6 +70,8 @@ data class SyncProfileRecord(
     val isShared: Boolean = false,
     val ownerUid: String? = null,
     val inviteCode: String? = null,
+    /** When the current invite code stops working (owner-facing; enforced by the rules). */
+    val inviteExpiresAtMillis: Long? = null,
     val memberUids: List<String> = emptyList(),
     val memberNames: Map<String, String> = emptyMap(),
 )

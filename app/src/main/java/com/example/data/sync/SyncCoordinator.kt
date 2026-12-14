@@ -187,6 +187,7 @@ class SyncCoordinator(
                     isShared = true,
                     ownerUid = updatedRemote.ownerUid,
                     inviteCode = updatedRemote.inviteCode,
+                    inviteExpiresAtMillis = updatedRemote.inviteExpiresAtMillis,
                     memberUidsCsv = SharedProfileCodec.encodeMemberUids(updatedRemote.memberUids),
                     memberNamesJson = SharedProfileCodec.encodeMemberNames(updatedRemote.memberNames),
                     updatedAtMillis = updatedRemote.updatedAtMillis,

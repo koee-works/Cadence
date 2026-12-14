@@ -357,7 +357,7 @@ fun ProfileManagerBottomSheet(
                                 OutlinedTextField(
                                     value = inviteCodeInput,
                                     onValueChange = { inviteCodeInput = it.uppercase() },
-                                    label = { Text("Invite code (e.g., H7K9-M2PQ)") },
+                                    label = { Text("Invite code (e.g., H7K9-M2PU)") },
                                     singleLine = true,
                                     modifier = Modifier
                                         .weight(1f)
@@ -698,7 +698,32 @@ fun ShareProfileDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    profile.inviteCode?.let { code ->
+                    // A code is shown only while it can still be used; the rules enforce the same limits.
+                    val activeCode = profile.inviteCode?.takeIf {
+                        (profile.inviteExpiresAtMillis ?: 0L) > System.currentTimeMillis()
+                    }
+                    if (!isOwner) {
+                        Text(
+                            text = "Only the owner can invite people. Ask them for a code.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (activeCode == null) {
+                        Text(
+                            text = "No active code. Create one to invite someone: it works once and expires after 24 hours.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = { onEnableOrRegenerate(true) },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("create_invite_code_button"),
+                        ) {
+                            Text("Create Invite Code")
+                        }
+                    } else activeCode.let { code ->
                         Surface(
                             shape = MaterialTheme.shapes.medium,
                             color = extended.sectionSurface,
@@ -736,23 +761,26 @@ fun ShareProfileDialog(
                                             contentDescription = "Copy invite code",
                                         )
                                     }
-                                    if (isOwner) {
-                                        IconButton(
-                                            onClick = {
-                                                copiedFeedback = false
-                                                onEnableOrRegenerate(true)
-                                            },
-                                            modifier = Modifier.testTag("regenerate_invite_code_button"),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Refresh,
-                                                contentDescription = "Regenerate invite code",
-                                            )
-                                        }
+                                    IconButton(
+                                        onClick = {
+                                            copiedFeedback = false
+                                            onEnableOrRegenerate(true)
+                                        },
+                                        modifier = Modifier.testTag("regenerate_invite_code_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Refresh,
+                                            contentDescription = "Replace with a new invite code",
+                                        )
                                     }
                                 }
                             }
                         }
+                        Text(
+                            text = "Works once · expires ${formatInviteExpiry(profile.inviteExpiresAtMillis ?: 0L)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
 
                     Text("Collaborators (${memberUids.size.coerceAtLeast(1)})", style = MaterialTheme.typography.labelMedium)
@@ -927,4 +955,14 @@ fun ProfileEditorDialog(
             }
         },
     )
+}
+
+/** "in 23 hours", "in 45 minutes", or "soon". */
+internal fun formatInviteExpiry(expiresAtMillis: Long): String {
+    val minutes = Math.round((expiresAtMillis - System.currentTimeMillis()) / 60_000.0)
+    return when {
+        minutes >= 90 -> "in ${Math.round(minutes / 60.0)} hours"
+        minutes >= 2 -> "in $minutes minutes"
+        else -> "soon"
+    }
 }
