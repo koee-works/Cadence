@@ -55,6 +55,18 @@ struct SettingsView: View {
                         get: { store.settings.showSecondsInTimers },
                         set: { store.settings.showSecondsInTimers = $0 }
                     ))
+                    Picker("Animations", selection: Binding(
+                        get: { store.settings.animationStyle },
+                        set: { store.settings.animationStyle = $0 }
+                    )) {
+                        ForEach(AnimationStyle.allCases) { style in
+                            Text(style.label).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Text(store.settings.animationStyle.detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("Notifications & Quiet Hours") {

@@ -25,6 +25,7 @@
 		AA0100142C00000100000001 /* GoogleCloudSyncAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100142C00000100000001 /* GoogleCloudSyncAdapter.swift */; };
 		AA0100152C00000100000001 /* SyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100152C00000100000001 /* SyncCoordinator.swift */; };
 		AA0100162C00000100000001 /* SharedComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100162C00000100000001 /* SharedComponents.swift */; };
+		AA0100292C00000100000001 /* CadenceMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100292C00000100000001 /* CadenceMotion.swift */; };
 		AA0100172C00000100000001 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100172C00000100000001 /* OnboardingView.swift */; };
 		AA0100182C00000100000001 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100182C00000100000001 /* DashboardView.swift */; };
 		AA0100192C00000100000001 /* RoutinesAndTagsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100192C00000100000001 /* RoutinesAndTagsView.swift */; };
@@ -62,6 +63,7 @@
 		BB0100142C00000100000001 /* GoogleCloudSyncAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleCloudSyncAdapter.swift; sourceTree = "<group>"; };
 		BB0100152C00000100000001 /* SyncCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncCoordinator.swift; sourceTree = "<group>"; };
 		BB0100162C00000100000001 /* SharedComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedComponents.swift; sourceTree = "<group>"; };
+		BB0100292C00000100000001 /* CadenceMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceMotion.swift; sourceTree = "<group>"; };
 		BB0100172C00000100000001 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		BB0100182C00000100000001 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		BB0100192C00000100000001 /* RoutinesAndTagsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesAndTagsView.swift; sourceTree = "<group>"; };
@@ -194,6 +196,7 @@
 			isa = PBXGroup;
 			children = (
 				BB0100162C00000100000001 /* SharedComponents.swift */,
+				BB0100292C00000100000001 /* CadenceMotion.swift */,
 				BB0100172C00000100000001 /* OnboardingView.swift */,
 				BB0100182C00000100000001 /* DashboardView.swift */,
 				BB0100192C00000100000001 /* RoutinesAndTagsView.swift */,
@@ -313,6 +316,7 @@
 				AA0100142C00000100000001 /* GoogleCloudSyncAdapter.swift in Sources */,
 				AA0100152C00000100000001 /* SyncCoordinator.swift in Sources */,
 				AA0100162C00000100000001 /* SharedComponents.swift in Sources */,
+				AA0100292C00000100000001 /* CadenceMotion.swift in Sources */,
 				AA0100172C00000100000001 /* OnboardingView.swift in Sources */,
 				AA0100182C00000100000001 /* DashboardView.swift in Sources */,
 				AA0100192C00000100000001 /* RoutinesAndTagsView.swift in Sources */,

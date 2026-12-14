@@ -78,6 +78,7 @@ final class SettingsStore {
         static let quietEndMinutes = "cadence_quiet_end_minutes"
         static let use24HourFormat = "cadence_use_24_hour"
         static let showSecondsInTimers = "cadence_show_seconds"
+        static let animationStyle = "cadence_animation_style"
         static let hasCompletedOnboarding = "cadence_has_completed_onboarding"
         static let activeProfileSyncUuid = "cadence_active_profile_uuid"
         static let syncProvider = "cadence_sync_provider"
@@ -120,6 +121,10 @@ final class SettingsStore {
     }
     var use24HourFormat: Bool {
         didSet { defaults.set(use24HourFormat, forKey: Keys.use24HourFormat) }
+    }
+    /// This device's motion setting (not synced: Auto follows each device's Reduce Motion).
+    var animationStyle: AnimationStyle {
+        didSet { defaults.set(animationStyle.rawValue, forKey: Keys.animationStyle) }
     }
     var showSecondsInTimers: Bool {
         didSet { defaults.set(showSecondsInTimers, forKey: Keys.showSecondsInTimers) }
@@ -195,6 +200,7 @@ final class SettingsStore {
         self.quietEndMinutes = defaults.object(forKey: Keys.quietEndMinutes) as? Int ?? (7 * 60)
         self.use24HourFormat = defaults.object(forKey: Keys.use24HourFormat) as? Bool ?? false
         self.showSecondsInTimers = defaults.object(forKey: Keys.showSecondsInTimers) as? Bool ?? true
+        self.animationStyle = AnimationStyle(rawValue: defaults.string(forKey: Keys.animationStyle) ?? "") ?? .auto
         self.hasCompletedOnboarding = defaults.object(forKey: Keys.hasCompletedOnboarding) as? Bool ?? false
         self.activeProfileSyncUuid = defaults.string(forKey: Keys.activeProfileSyncUuid) ?? ""
 

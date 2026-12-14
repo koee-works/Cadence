@@ -85,6 +85,7 @@ struct CadenceApp: App {
                 }
             }
             .preferredColorScheme(preferredScheme)
+            .modifier(CadenceMotionProvider(style: settingsStore.animationStyle))
             .onOpenURL { url in
 #if canImport(GoogleSignIn)
                 _ = GIDSignIn.sharedInstance.handle(url)
