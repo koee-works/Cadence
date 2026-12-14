@@ -1,0 +1,91 @@
+# "At Set Times" schedule rule
+
+Status: proposal.
+
+A fifth schedule rule for routines due at fixed clock times: "8:00 AM and 8:00 PM on
+weekdays", "9:00 PM every 3 days", "the 1st and 15th at noon", or a one-off "Dec 20 at 3 PM".
+It sits next to From Logged Event, Loop in Day, Dependent Chain, and On-Demand.
+
+## What the user sets
+
+| Setting | Options |
+| --- | --- |
+| **Times** | One or more times of day (up to 12), e.g. 8:00 AM, 12:30 PM, 8:00 PM |
+| **Repeat** | Toggle, on by default. Off means it runs only on the chosen dates |
+| **Pattern** (when repeating) | Every day · Days of the week (any of Mon–Sun) · Days of the month (any of 1–31, plus "last day") · Every N days, starting on a date |
+| **Dates** (when not repeating) | One or more specific dates |
+
+Days of the month that don't exist in a month (the 31st in April) fall on the month's last day,
+unless "last day" is also chosen, in which case they're skipped.
+
+## Slots
+
+Each time on each scheduled day is a **slot**. At any moment, a routine has:
+- the **current slot**: the earliest slot that isn't done or missed yet;
+- its **status**: upcoming (in the future), due (its time has passed), or done.
+
+### Logging
+- A log completes the **current slot**, whether it's late (the slot's time has passed) or early
+  (the slot is still upcoming, even hours ahead). The card then shows the next slot.
+- Early logging only reaches **one slot ahead**: once the upcoming slot is done, more logs are
+  kept as extra logs (they still count in stats) but don't complete further slots.
+
+### Missed slots
+- A slot that's still not done when the **next slot's time arrives** is **missed**: it's added to
+  the routine's missed tally, and the routine moves on to the next slot.
+- The last slot of a non-repeating schedule is missed at the end of its day.
+- The tally shows on the card and in stats, with a "Reset tally" action.
+
+### Why missed slots are worked out, not stored
+Slots and logs decide everything: a slot is done if a log matched it and missed if not. Every
+device works out the same tally from the same logs, so there's no counter to get out of step
+between devices (two phones counting the same miss), and editing or deleting a log corrects the
+tally on its own. The only stored values are `missedTallyResetAtMillis` and, as today,
+`nextDueAtMillis` (the current slot, for reminders and sorting).
+
+Matching logs to slots: walk slots in order from the reset point (or the routine's creation);
+each slot takes the first unused log between the previous slot's time and the next slot's time,
+or, for early logs, the window before its own time that follows the previous slot.
+
+## Data (routine fields)
+
+All optional, so existing routines and older backups read as before.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `ruleType` | adds `SET_TIMES` | |
+| `scheduleTimesMinutes` | list of int (0–1439) | sorted, 1–12 entries |
+| `scheduleRepeats` | bool | default true |
+| `schedulePattern` | `DAILY` · `DAYS_OF_WEEK` · `DAYS_OF_MONTH` · `EVERY_N_DAYS` | when repeating |
+| `scheduleDaysOfWeek` | int bitmask, Mon = 1 … Sun = 64 | |
+| `scheduleDaysOfMonth` | list of int, 1–31, 0 = last day | |
+| `scheduleEveryNDays` | int, 2–365 | with `scheduleStartDate` |
+| `scheduleStartDate` | `yyyy-MM-dd` (local) | anchor for every N days |
+| `scheduleDates` | list of `yyyy-MM-dd` | when not repeating, up to 31 |
+| `missedTallyResetAtMillis` | long | "Reset tally" |
+
+Times are local wall-clock times, so "8:00 AM" stays 8:00 AM across daylight-saving changes and
+when travelling.
+
+## Changes by area
+
+- **Schedule engine** (all three apps): slot generation, current slot, matching, missed tally.
+  Pure functions with shared test cases (DST changes, month ends, leap days, every-N across
+  months, early and late logs, logging twice).
+- **Editor**: the new rule with a time list, repeat toggle, pattern picker, and dates.
+- **Card and detail**: next slot ("Next: 8:00 PM"), today's slots as done / missed / upcoming,
+  and the missed tally.
+- **Reminders**: scheduled for the current slot, as today.
+- **Sync, backups, folder sync**: the new fields. Backups move to schema version 2; older apps
+  then skip newer files instead of dropping the fields ("Update Cadence").
+- **Firestore rules**: the new rule type and fields for private and shared routines, with tests.
+- **Room** (Android v7) and **SwiftData** (iOS): new columns and properties.
+
+## Rollout
+Release the apps before deploying the new rules. An older app that syncs a routine with this
+rule won't understand it, so updating every device first matters more than usual.
+
+## Open questions
+1. **When a slot counts as missed:** when the next slot arrives (proposed), or after a fixed
+   grace period (say 1 hour)?
+2. **Reset tally:** manual only (proposed), or also weekly or monthly automatically?
