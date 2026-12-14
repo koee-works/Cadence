@@ -97,6 +97,8 @@ struct RoutineDetailView: View {
                 }
             }
 
+            RoutineStatsSection(routine: routine, store: store)
+
             Section("Completion History (\(logsForRoutine.count))") {
                 if logsForRoutine.isEmpty {
                     Text("No completions recorded yet").foregroundStyle(.secondary)

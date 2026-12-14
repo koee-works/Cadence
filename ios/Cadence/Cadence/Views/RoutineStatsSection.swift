@@ -1,0 +1,199 @@
+import Charts
+import SwiftUI
+
+/// The Stats section of routine detail (docs/insights.md).
+struct RoutineStatsSection: View {
+    let routine: RoutineModel
+    let store: CadenceStore
+
+    @State private var range: StatsRange = .month
+    @State private var selectedBucket: Int64?
+
+    private static let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    private func shortDate(_ millis: Int64) -> String {
+        Date(timeIntervalSince1970: Double(millis) / 1000).formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    private func elapsed(_ millis: Int64) -> String { TimeFormatters.formatElapsedMillis(millis) }
+
+    private var stats: RoutineStats {
+        let logs = store.allLogs
+            .filter { $0.routineSyncUuid == routine.syncUuid }
+            .map { StatsLog(loggedAtMillis: $0.loggedAtMillis, loggedByName: $0.loggedByName) }
+        let parentLogs = routine.dependsOnSyncUuid.map { parent in
+            store.allLogs.filter { $0.routineSyncUuid == parent }.map(\.loggedAtMillis)
+        } ?? []
+        let profile = store.profiles.first { $0.syncUuid == routine.profileSyncUuid }
+        // Once a minute is enough; the clock ticks every second.
+        let minute = store.nowMillis / 60_000 * 60_000
+        return RoutineStatsEngine.compute(
+            routine: routine,
+            logs: logs,
+            range: range,
+            nowMillis: minute,
+            parentLogMillis: parentLogs,
+            shared: (profile?.memberUidsList.count ?? 0) > 1
+        )
+    }
+
+    var body: some View {
+        let stats = self.stats
+        let use24 = store.settings.use24HourFormat
+        Section("Stats") {
+            Picker("Period", selection: $range) {
+                ForEach(StatsRange.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+
+            LabeledContent("Logs") {
+                VStack(alignment: .trailing) {
+                    Text("\(stats.totalLogs)").fontWeight(.bold)
+                    if let trend = stats.trendPercent {
+                        Text("\(trend >= 0 ? "↑" : "↓") \(abs(trend))% vs previous")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Chart(stats.buckets) { b in
+                    BarMark(
+                        x: .value(stats.bucketDays == 1 ? "Day" : "Week", Date(timeIntervalSince1970: Double(b.startMillis) / 1000), unit: stats.bucketDays == 1 ? .day : .weekOfYear),
+                        y: .value("Logs", b.count)
+                    )
+                    .cornerRadius(4)
+                    .foregroundStyle(Color.accentColor.opacity(selectedBucket == nil || selectedBucket == b.startMillis ? 1 : 0.55))
+                }
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .frame(height: 72)
+                .chartOverlay { proxy in
+                    GeometryReader { geo in
+                        Rectangle().fill(.clear).contentShape(Rectangle())
+                            .onTapGesture { location in
+                                guard let plot = proxy.plotFrame else { return }
+                                let x = location.x - geo[plot].origin.x
+                                guard let date: Date = proxy.value(atX: x) else { return }
+                                let millis = Int64(date.timeIntervalSince1970 * 1000)
+                                let hit = stats.buckets.last { $0.startMillis <= millis }?.startMillis
+                                selectedBucket = selectedBucket == hit ? nil : hit
+                            }
+                    }
+                }
+                .accessibilityLabel("Logs per \(stats.bucketDays == 1 ? "day" : "week")")
+                .accessibilityValue(stats.buckets.map { "\(shortDate($0.startMillis)) \($0.count)" }.joined(separator: ", "))
+                HStack {
+                    if let sel = selectedBucket, let b = stats.buckets.first(where: { $0.startMillis == sel }) {
+                        Text("\(stats.bucketDays == 1 ? shortDate(b.startMillis) : "Week of \(shortDate(b.startMillis))"): \(b.count) \(b.count == 1 ? "log" : "logs")")
+                    } else {
+                        Text(shortDate(stats.rangeStartMillis))
+                        Spacer()
+                        Text("Today")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
+            LabeledContent("Streak") {
+                Text("\(stats.streak.current) \(stats.streak.current == 1 ? "day" : "days") · best \(stats.streak.best)")
+            }
+
+            if let g = stats.gaps {
+                LabeledContent("Time between logs") {
+                    VStack(alignment: .trailing) {
+                        Text("Typically \(elapsed(g.medianMillis))").fontWeight(.bold)
+                        Text("Middle half \(elapsed(g.p25Millis))–\(elapsed(g.p75Millis)) · range \(elapsed(g.minMillis))–\(elapsed(g.maxMillis))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+            }
+
+            if let o = stats.onTime {
+                LabeledContent("On time") {
+                    VStack(alignment: .trailing) {
+                        Text("\(o.percent)%").fontWeight(.bold)
+                        Text("\(o.onTime) of \(o.eligible) within \(RoutineStatsEngine.onTimeToleranceMinutes)m of due" + (o.medianLateMinutes.map { " · typically \($0)m late otherwise" } ?? ""))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+            }
+
+            if let m = stats.missed {
+                LabeledContent("Missed slots") {
+                    VStack(alignment: .trailing) {
+                        Text("\(m.missed) of \(m.slots) (\(m.percent)%)").fontWeight(.bold)
+                        if !m.worst.isEmpty {
+                            Text("Most missed: " + m.worst.map { "\(TimeFormatters.formatMinuteOfDay($0.minuteOfDay, use24Hour: use24)) \($0.weekend ? "weekends" : "weekdays")" }.joined(separator: ", "))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
+                }
+            }
+
+            if let members = stats.byMember, !members.isEmpty {
+                LabeledContent("Who logged", value: members.map { "\($0.name) \($0.count)" }.joined(separator: " · "))
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Time of day").font(.subheadline.weight(.semibold))
+                heatMap(stats.heatmap, use24: use24)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func heatMap(_ heatmap: [[Int]], use24: Bool) -> some View {
+        let maxCount = max(1, heatmap.flatMap { $0 }.max() ?? 0)
+        let cells: [HeatCell] = heatmap.enumerated().flatMap { d, row in
+            row.enumerated().map { HeatCell(day: d, hour: $0.offset, count: $0.element) }
+        }
+        let busiest = cells.max { $0.count < $1.count }.map { ($0.day, $0.hour, $0.count) }
+        Chart(cells) { cell in
+            RectangleMark(
+                xStart: .value("Hour", cell.hour),
+                xEnd: .value("Hour end", cell.hour + 1),
+                yStart: .value("Day", cell.day),
+                yEnd: .value("Day end", cell.day + 1)
+            )
+            .cornerRadius(2)
+            .foregroundStyle(cell.count == 0 ? Color.secondary.opacity(0.1) : Color.accentColor.opacity(0.25 + 0.75 * Double(cell.count) / Double(maxCount)))
+        }
+        .chartYScale(domain: .automatic(includesZero: true, reversed: true))
+        .chartYAxis {
+            AxisMarks(values: Array(0..<7)) { v in
+                AxisValueLabel(centered: true) {
+                    if let i = v.as(Int.self), i < 7 { Text(Self.weekdays[i]).font(.caption2) }
+                }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: [0, 6, 12, 18]) { v in
+                AxisValueLabel {
+                    if let h = v.as(Int.self) { Text(TimeFormatters.formatMinuteOfDay(h * 60, use24Hour: use24)).font(.caption2) }
+                }
+            }
+        }
+        .frame(height: 140)
+        .accessibilityLabel("Time of day")
+        .accessibilityValue(busiest.map { $0.2 > 0 ? "Busiest: \(Self.weekdays[$0.0]) around \(TimeFormatters.formatMinuteOfDay($0.1 * 60, use24Hour: use24))" : "No logs in this period" } ?? "")
+        Text(busiest.map { $0.2 > 0 ? "Busiest: \(Self.weekdays[$0.0]) around \(TimeFormatters.formatMinuteOfDay($0.1 * 60, use24Hour: use24))" : "No logs in this period" } ?? "No logs in this period")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+}
+
+private struct HeatCell: Identifiable {
+    let day: Int
+    let hour: Int
+    let count: Int
+    var id: Int { day * 24 + hour }
+}

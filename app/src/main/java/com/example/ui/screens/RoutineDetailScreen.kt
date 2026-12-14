@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.engine.setTimesSchedule
+import com.example.ui.components.RoutineStatsCard
 import com.example.ui.components.SetTimesPanel
 import com.example.R
 import com.example.data.local.entity.AlertQuality
@@ -97,6 +98,10 @@ fun RoutineDetailScreen(
     val item = uiState.routines.firstOrNull { it.routine.id == routineId }
     val routineLogs = remember(uiState.allLogs, routineId) {
         uiState.allLogs.filter { it.routineId == routineId }
+    }
+    val parentId = item?.routine?.dependsOnRoutineId
+    val parentLogs = remember(uiState.allLogs, parentId) {
+        if (parentId == null) emptyList() else uiState.allLogs.filter { it.routineId == parentId }
     }
     var showNoteDialog by remember { mutableStateOf(false) }
     var editingLog by remember { mutableStateOf<EventLogEntity?>(null) }
@@ -276,6 +281,17 @@ fun RoutineDetailScreen(
                                 }
                             }
                         }
+                    }
+
+                    item {
+                        RoutineStatsCard(
+                            routine = routine,
+                            logs = routineLogs,
+                            parentLogs = parentLogs,
+                            shared = (uiState.activeProfile?.memberUidsList()?.size ?: 0) > 1,
+                            nowMillis = uiState.nowMillis,
+                            use24Hour = uiState.settings.use24HourFormat,
+                        )
                     }
 
                     // At Set Times: today's slots and the missed tally
