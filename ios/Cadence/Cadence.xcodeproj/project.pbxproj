@@ -26,6 +26,7 @@
 		AA0100152C00000100000001 /* SyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100152C00000100000001 /* SyncCoordinator.swift */; };
 		AA0100162C00000100000001 /* SharedComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100162C00000100000001 /* SharedComponents.swift */; };
 		AA0100292C00000100000001 /* CadenceMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100292C00000100000001 /* CadenceMotion.swift */; };
+		AA0100342C00000100000001 /* ScheduleSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100342C00000100000001 /* ScheduleSuggestions.swift */; };
 		AA0100332C00000100000001 /* RoutineStatsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100332C00000100000001 /* RoutineStatsSection.swift */; };
 		AA0100322C00000100000001 /* RoutineStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100322C00000100000001 /* RoutineStats.swift */; };
 		AA0100312C00000100000001 /* SetTimesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100312C00000100000001 /* SetTimesViews.swift */; };
@@ -68,6 +69,7 @@
 		BB0100152C00000100000001 /* SyncCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncCoordinator.swift; sourceTree = "<group>"; };
 		BB0100162C00000100000001 /* SharedComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedComponents.swift; sourceTree = "<group>"; };
 		BB0100292C00000100000001 /* CadenceMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceMotion.swift; sourceTree = "<group>"; };
+		BB0100342C00000100000001 /* ScheduleSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleSuggestions.swift; sourceTree = "<group>"; };
 		BB0100332C00000100000001 /* RoutineStatsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineStatsSection.swift; sourceTree = "<group>"; };
 		BB0100322C00000100000001 /* RoutineStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineStats.swift; sourceTree = "<group>"; };
 		BB0100312C00000100000001 /* SetTimesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetTimesViews.swift; sourceTree = "<group>"; };
@@ -157,6 +159,7 @@
 				BB0100042C00000100000001 /* RoutineScheduleEngine.swift */,
 				BB0100302C00000100000001 /* SetTimesSchedule.swift */,
 				BB0100322C00000100000001 /* RoutineStats.swift */,
+				BB0100342C00000100000001 /* ScheduleSuggestions.swift */,
 				BB0100052C00000100000001 /* TimeFormatters.swift */,
 			);
 			path = Engine;
@@ -329,6 +332,7 @@
 				AA0100152C00000100000001 /* SyncCoordinator.swift in Sources */,
 				AA0100162C00000100000001 /* SharedComponents.swift in Sources */,
 				AA0100292C00000100000001 /* CadenceMotion.swift in Sources */,
+				AA0100342C00000100000001 /* ScheduleSuggestions.swift in Sources */,
 				AA0100332C00000100000001 /* RoutineStatsSection.swift in Sources */,
 				AA0100322C00000100000001 /* RoutineStats.swift in Sources */,
 				AA0100312C00000100000001 /* SetTimesViews.swift in Sources */,

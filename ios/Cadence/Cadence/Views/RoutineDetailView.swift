@@ -97,6 +97,22 @@ struct RoutineDetailView: View {
                 }
             }
 
+            ForEach(store.suggestions(for: routine)) { suggestion in
+                Section {
+                    ScheduleSuggestionRow(
+                        suggestion: suggestion,
+                        use24Hour: store.settings.use24HourFormat,
+                        onApply: { store.applySuggestion(suggestion, to: routine.syncUuid) },
+                        onDismiss: {
+                            store.settings.dismissSuggestion(
+                                suggestion.key,
+                                untilMillis: TimeFormatters.nowMillis + Int64(ScheduleSuggestions.dismissDays) * 86_400_000
+                            )
+                        }
+                    )
+                }
+            }
+
             RoutineStatsSection(routine: routine, store: store)
 
             Section("Completion History (\(logsForRoutine.count))") {

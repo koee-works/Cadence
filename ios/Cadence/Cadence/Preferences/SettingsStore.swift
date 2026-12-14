@@ -79,6 +79,7 @@ final class SettingsStore {
         static let use24HourFormat = "cadence_use_24_hour"
         static let showSecondsInTimers = "cadence_show_seconds"
         static let animationStyle = "cadence_animation_style"
+        static let dismissedSuggestions = "cadence_dismissed_suggestions"
         static let hasCompletedOnboarding = "cadence_has_completed_onboarding"
         static let activeProfileSyncUuid = "cadence_active_profile_uuid"
         static let syncProvider = "cadence_sync_provider"
@@ -125,6 +126,17 @@ final class SettingsStore {
     /// This device's motion setting (not synced: Auto follows each device's Reduce Motion).
     var animationStyle: AnimationStyle {
         didSet { defaults.set(animationStyle.rawValue, forKey: Keys.animationStyle) }
+    }
+    /// Schedule suggestions hidden with "Not now": key → when that ends. This device only.
+    var dismissedSuggestions: [String: Int64] {
+        didSet { defaults.set(dismissedSuggestions.mapValues { NSNumber(value: $0) }, forKey: Keys.dismissedSuggestions) }
+    }
+
+    /// "Not now" on a schedule suggestion. Drops expired entries.
+    func dismissSuggestion(_ key: String, untilMillis: Int64, nowMillis: Int64 = TimeFormatters.nowMillis) {
+        var kept = dismissedSuggestions.filter { $0.value > nowMillis }
+        kept[key] = untilMillis
+        dismissedSuggestions = kept
     }
     var showSecondsInTimers: Bool {
         didSet { defaults.set(showSecondsInTimers, forKey: Keys.showSecondsInTimers) }
@@ -201,6 +213,8 @@ final class SettingsStore {
         self.use24HourFormat = defaults.object(forKey: Keys.use24HourFormat) as? Bool ?? false
         self.showSecondsInTimers = defaults.object(forKey: Keys.showSecondsInTimers) as? Bool ?? true
         self.animationStyle = AnimationStyle(rawValue: defaults.string(forKey: Keys.animationStyle) ?? "") ?? .auto
+        self.dismissedSuggestions = (defaults.dictionary(forKey: Keys.dismissedSuggestions) ?? [:])
+            .compactMapValues { ($0 as? NSNumber)?.int64Value }
         self.hasCompletedOnboarding = defaults.object(forKey: Keys.hasCompletedOnboarding) as? Bool ?? false
         self.activeProfileSyncUuid = defaults.string(forKey: Keys.activeProfileSyncUuid) ?? ""
 

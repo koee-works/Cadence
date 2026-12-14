@@ -74,4 +74,4 @@ evidence. Learned models can come later if the simple version proves too blunt.
 
 - **Where:** in each routine's summary (the routine detail screen), not a separate tab.
 - **Streaks:** days with at least one completed log.
-- **Still open:** for shared profiles, whether suggestions show to the owner only or to everyone.
+- **Shared profiles:** suggestions show to the profile's owner only.

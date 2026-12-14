@@ -39,6 +39,8 @@
     "tests/setTimesSchedule.test.ts",
     "src/engine/setTimesSchedule.ts",
     "tests/routineStats.test.ts",
-    "src/engine/routineStats.ts"
+    "src/engine/routineStats.ts",
+    "tests/scheduleSuggestions.test.ts",
+    "src/engine/scheduleSuggestions.ts"
   ]
 }

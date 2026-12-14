@@ -34,6 +34,8 @@ data class UserSettings(
     val use24HourFormat: Boolean = false,
     /** This device's motion setting (not synced: Auto follows each device's own system setting). */
     val animationStyle: AnimationStyle = AnimationStyle.AUTO,
+    /** Schedule suggestions hidden with "Not now": key → when that ends. This device only. */
+    val dismissedSuggestions: Map<String, Long> = emptyMap(),
     val showSecondsInTimers: Boolean = true,
     val hasCompletedOnboarding: Boolean = false,
     val selectedFocusPacks: Set<String> = emptySet(),
@@ -70,6 +72,7 @@ class SettingsDataStore(private val context: Context) {
         val QUIET_END_MINUTES = intPreferencesKey("quiet_end_minutes")
         val USE_24_HOUR_FORMAT = booleanPreferencesKey("use_24_hour_format")
         val ANIMATION_STYLE = stringPreferencesKey("animation_style")
+        val DISMISSED_SUGGESTIONS = stringSetPreferencesKey("dismissed_suggestions")
         val SHOW_SECONDS_IN_TIMERS = booleanPreferencesKey("show_seconds_in_timers")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val SELECTED_FOCUS_PACKS = stringSetPreferencesKey("selected_focus_packs")
@@ -110,6 +113,10 @@ class SettingsDataStore(private val context: Context) {
             animationStyle = prefs[Keys.ANIMATION_STYLE]
                 ?.let { name -> AnimationStyle.entries.firstOrNull { it.name == name } }
                 ?: AnimationStyle.AUTO,
+            dismissedSuggestions = prefs[Keys.DISMISSED_SUGGESTIONS].orEmpty().mapNotNull { entry ->
+                val until = entry.substringAfterLast('|').toLongOrNull() ?: return@mapNotNull null
+                entry.substringBeforeLast('|') to until
+            }.toMap(),
             showSecondsInTimers = prefs[Keys.SHOW_SECONDS_IN_TIMERS] ?: true,
             hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
             selectedFocusPacks = prefs[Keys.SELECTED_FOCUS_PACKS] ?: emptySet(),
@@ -204,6 +211,17 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setUse24HourFormat(enabled: Boolean) {
         context.dataStore.edit { it[Keys.USE_24_HOUR_FORMAT] = enabled }
+    }
+
+    /** "Not now" on a schedule suggestion, until [untilMillis]. Drops expired entries. */
+    suspend fun dismissSuggestion(key: String, untilMillis: Long, nowMillis: Long = System.currentTimeMillis()) {
+        context.dataStore.edit { prefs ->
+            val kept = prefs[Keys.DISMISSED_SUGGESTIONS].orEmpty().filter { entry ->
+                val until = entry.substringAfterLast('|').toLongOrNull() ?: 0L
+                until > nowMillis && entry.substringBeforeLast('|') != key
+            }
+            prefs[Keys.DISMISSED_SUGGESTIONS] = kept.toSet() + "$key|$untilMillis"
+        }
     }
 
     suspend fun setAnimationStyle(style: AnimationStyle) {

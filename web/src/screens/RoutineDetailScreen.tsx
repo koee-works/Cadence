@@ -17,6 +17,7 @@ import { TagChipPill } from '../components/TagChipPill';
 import { UrgencyPill } from '../components/UrgencyPill';
 import { SetTimesPanel } from '../components/SetTimesPanel';
 import { RoutineStatsSection } from '../components/RoutineStatsSection';
+import { ScheduleSuggestionCards } from '../components/ScheduleSuggestionCard';
 import { describeSetTimes } from '../engine/setTimesSchedule';
 import { EventLog } from '../models/types';
 import { useCadenceStore } from '../store/useCadenceStore';
@@ -274,6 +275,24 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
           </div>
         )}
       </div>
+
+      {/* Suggestions show to the profile's owner only (docs/insights.md). */}
+      {(() => {
+        const profile = uiState.activeProfile;
+        const shared = (profile?.memberUids.length ?? 0) > 1;
+        const isOwner = !shared || (profile?.ownerUid != null && profile.ownerUid === uiState.currentUserUid);
+        return isOwner ? (
+          <ScheduleSuggestionCards
+            routine={routine}
+            logs={routineLogs}
+            dismissed={uiState.settings.dismissedSuggestions ?? {}}
+            nowMillis={uiState.nowMillis}
+            use24Hour={uiState.settings.use24HourFormat}
+            onApply={(s) => actions.applySuggestion(routine.id, s)}
+            onDismiss={(s) => actions.dismissSuggestion(s.key)}
+          />
+        ) : null;
+      })()}
 
       <RoutineStatsSection
         routine={routine}
