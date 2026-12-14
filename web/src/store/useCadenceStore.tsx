@@ -1,3 +1,5 @@
+import { formatMinuteOfDay } from '../utils/timeFormatters';
+import type { TimeSuggestion } from '../engine/scheduleSuggestions';
 import { evaluateRoutineSetTimes } from '../engine/setTimesSchedule';
 import React, {
   createContext,
@@ -54,6 +56,8 @@ import {
   applySnoozeRoutine,
   applyToggleRoutineActive,
   applyResetSetTimesTally,
+  applySetTimesSuggestion,
+  applyDismissSuggestion,
   refreshSetTimesDue,
   applyUpdateLogEntry,
   applyUpdateProfile,
@@ -136,6 +140,8 @@ interface CadenceStoreActions {
   logRoutine: (routineId: number, note?: string, loggedAtMillis?: number) => void;
   snoozeRoutine: (routineId: number, snoozeMinutes?: number) => void;
   resetSetTimesTally: (routineId: number) => void;
+  applySuggestion: (routineId: number, suggestion: TimeSuggestion) => void;
+  dismissSuggestion: (key: string) => void;
   saveRoutine: (input: SaveRoutineInput) => number;
   toggleRoutineActive: (routineId: number, active: boolean) => void;
   deleteRoutine: (routineId: number) => void;
@@ -623,6 +629,14 @@ export const CadenceProvider: React.FC<{
         showBanner(input.existingId == null ? `Created ${savedName}` : `Updated ${savedName}`);
         scheduleAutoSync();
         return savedId;
+      },
+      applySuggestion: (routineId, suggestion) => {
+        commitDb((prev) => applySetTimesSuggestion(prev, routineId, suggestion, Date.now()));
+        showBanner(`Moved to ${formatMinuteOfDay(suggestion.toMinutes, dbRef.current.settings.use24HourFormat)}`);
+        scheduleAutoSync();
+      },
+      dismissSuggestion: (key) => {
+        commitDb((prev) => applyDismissSuggestion(prev, key, Date.now()));
       },
       resetSetTimesTally: (routineId) => {
         commitDb((prev) => applyResetSetTimesTally(prev, routineId, Date.now()));

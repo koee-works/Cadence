@@ -1,4 +1,5 @@
 import { SetTimesSchedule, evaluateRoutineSetTimes } from '../engine/setTimesSchedule';
+import { DISMISS_DAYS, TimeSuggestion, applyTimeSuggestion } from '../engine/scheduleSuggestions';
 import {
   computeDependencyTriggeredDue,
   computeInitialNextDue,
@@ -493,6 +494,49 @@ export function refreshSetTimesDue(state: CadenceDatabaseState, nowMillis = Date
     return { ...r, nextDueAtMillis: due, snoozedUntilMillis: snooze };
   });
   return changed ? { ...state, routines } : state;
+}
+
+/** Applies a schedule suggestion: moves one time. Counts as a schedule change. */
+export function applySetTimesSuggestion(
+  state: CadenceDatabaseState,
+  routineId: number,
+  suggestion: TimeSuggestion,
+  nowMillis = Date.now(),
+): CadenceDatabaseState {
+  return refreshSetTimesDue(
+    {
+      ...state,
+      routines: state.routines.map((r) =>
+        r.id === routineId && r.setTimes
+          ? {
+              ...r,
+              setTimes: { ...applyTimeSuggestion(r.setTimes, suggestion), editedAtMillis: nowMillis },
+              updatedAtMillis: nowMillis,
+            }
+          : r,
+      ),
+    },
+    nowMillis,
+  );
+}
+
+/** "Not now": hides a suggestion on this device for DISMISS_DAYS. */
+export function applyDismissSuggestion(
+  state: CadenceDatabaseState,
+  key: string,
+  nowMillis = Date.now(),
+): CadenceDatabaseState {
+  // Drop expired entries while we're here.
+  const kept = Object.fromEntries(
+    Object.entries(state.settings.dismissedSuggestions ?? {}).filter(([, until]) => until > nowMillis),
+  );
+  return {
+    ...state,
+    settings: {
+      ...state.settings,
+      dismissedSuggestions: { ...kept, [key]: nowMillis + DISMISS_DAYS * 86_400_000 },
+    },
+  };
 }
 
 /** "Reset tally": stop counting missed slots before now. */

@@ -158,6 +158,8 @@ export interface UserSettings {
   syncFolderName: string;
   /** Folder sync engine state for this device and folder. */
   folderSyncState: FolderSyncState | null;
+  /** Schedule suggestions hidden with "Not now": key → when that ends. This device only. */
+  dismissedSuggestions: Record<string, number>;
 }
 
 export interface RoutineItemUi {
@@ -266,5 +268,6 @@ export function defaultUserSettings(): UserSettings {
     davLastEtag: null,
     syncFolderName: '',
     folderSyncState: null,
+    dismissedSuggestions: {},
   };
 }
