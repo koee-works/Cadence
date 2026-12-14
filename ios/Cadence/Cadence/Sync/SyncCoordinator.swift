@@ -184,6 +184,7 @@ final class SyncCoordinator {
                 isShared: true,
                 ownerUid: updated.ownerUid,
                 inviteCode: updated.inviteCode,
+                inviteExpiresAtMillis: updated.inviteExpiresAtMillis,
                 memberUids: updated.memberUids,
                 memberNames: updated.memberNames,
                 updatedAtMillis: updated.updatedAtMillis

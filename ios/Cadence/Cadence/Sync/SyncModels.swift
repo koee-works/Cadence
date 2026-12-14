@@ -77,12 +77,14 @@ struct SyncProfileRecord: Codable, Equatable, Sendable {
     var isShared: Bool = false
     var ownerUid: String? = nil
     var inviteCode: String? = nil
+    /// When the current invite code stops working (owner-facing; enforced by the rules).
+    var inviteExpiresAtMillis: Int64? = nil
     var memberUids: [String] = []
     var memberNames: [String: String] = [:]
 
     enum CodingKeys: String, CodingKey {
         case syncUuid, name, iconKey, colorArgb, packKey, createdAtMillis, updatedAtMillis
-        case isShared, ownerUid, inviteCode, memberUids, memberNames
+        case isShared, ownerUid, inviteCode, inviteExpiresAtMillis, memberUids, memberNames
     }
 
     init(
@@ -96,6 +98,7 @@ struct SyncProfileRecord: Codable, Equatable, Sendable {
         isShared: Bool = false,
         ownerUid: String? = nil,
         inviteCode: String? = nil,
+        inviteExpiresAtMillis: Int64? = nil,
         memberUids: [String] = [],
         memberNames: [String: String] = [:]
     ) {
@@ -109,6 +112,7 @@ struct SyncProfileRecord: Codable, Equatable, Sendable {
         self.isShared = isShared
         self.ownerUid = ownerUid
         self.inviteCode = inviteCode
+        self.inviteExpiresAtMillis = inviteExpiresAtMillis
         self.memberUids = memberUids
         self.memberNames = memberNames
     }
@@ -125,6 +129,7 @@ struct SyncProfileRecord: Codable, Equatable, Sendable {
         isShared = try c.decodeIfPresent(Bool.self, forKey: .isShared) ?? false
         ownerUid = try c.decodeIfPresent(String.self, forKey: .ownerUid)
         inviteCode = try c.decodeIfPresent(String.self, forKey: .inviteCode)
+        inviteExpiresAtMillis = try c.decodeIfPresent(Int64.self, forKey: .inviteExpiresAtMillis)
         memberUids = try c.decodeIfPresent([String].self, forKey: .memberUids) ?? []
         memberNames = try c.decodeIfPresent([String: String].self, forKey: .memberNames) ?? [:]
     }

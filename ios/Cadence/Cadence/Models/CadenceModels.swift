@@ -226,6 +226,8 @@ final class ProfileModel {
     var isShared: Bool
     var ownerUid: String?
     var inviteCode: String?
+    /// When `inviteCode` stops working; shown to the owner, enforced by the Firestore rules.
+    var inviteExpiresAtMillis: Int64?
     var memberUidsCsv: String
     var memberNamesJson: String
 
@@ -248,6 +250,7 @@ final class ProfileModel {
         isShared: Bool = false,
         ownerUid: String? = nil,
         inviteCode: String? = nil,
+        inviteExpiresAtMillis: Int64? = nil,
         memberUidsCsv: String = "",
         memberNamesJson: String = "{}"
     ) {
@@ -261,6 +264,7 @@ final class ProfileModel {
         self.isShared = isShared
         self.ownerUid = ownerUid
         self.inviteCode = inviteCode
+        self.inviteExpiresAtMillis = inviteExpiresAtMillis
         self.memberUidsCsv = memberUidsCsv
         self.memberNamesJson = memberNamesJson
     }
