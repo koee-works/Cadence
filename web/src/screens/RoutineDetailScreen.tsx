@@ -16,6 +16,7 @@ import { QuickLogDialog } from '../components/QuickLogDialog';
 import { TagChipPill } from '../components/TagChipPill';
 import { UrgencyPill } from '../components/UrgencyPill';
 import { SetTimesPanel } from '../components/SetTimesPanel';
+import { RoutineStatsSection } from '../components/RoutineStatsSection';
 import { describeSetTimes } from '../engine/setTimesSchedule';
 import { EventLog } from '../models/types';
 import { useCadenceStore } from '../store/useCadenceStore';
@@ -52,6 +53,11 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const item = uiState.routines.find((r) => r.routine.id === routineId) ?? null;
+  const parentId = item?.routine.dependsOnRoutineId ?? null;
+  const parentLogs = useMemo(
+    () => (parentId == null ? [] : uiState.allLogs.filter((l) => l.routineId === parentId)),
+    [parentId, uiState.allLogs],
+  );
 
   const routineLogs = useMemo(
     () =>
@@ -268,6 +274,15 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
           </div>
         )}
       </div>
+
+      <RoutineStatsSection
+        routine={routine}
+        logs={routineLogs}
+        parentLogs={parentLogs}
+        shared={(uiState.activeProfile?.memberUids.length ?? 0) > 1}
+        nowMillis={uiState.nowMillis}
+        use24Hour={uiState.settings.use24HourFormat}
+      />
 
       {/* History */}
       <div className="section-header-row">

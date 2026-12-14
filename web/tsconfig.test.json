@@ -37,6 +37,8 @@
     "tests/inviteCodes.test.ts",
     "src/sync/inviteCodes.ts",
     "tests/setTimesSchedule.test.ts",
-    "src/engine/setTimesSchedule.ts"
+    "src/engine/setTimesSchedule.ts",
+    "tests/routineStats.test.ts",
+    "src/engine/routineStats.ts"
   ]
 }
