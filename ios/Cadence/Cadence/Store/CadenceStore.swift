@@ -741,6 +741,36 @@ final class CadenceStore {
         return changed
     }
 
+    /// Applies a schedule suggestion: moves one time. Counts as a schedule change.
+    func applySuggestion(_ suggestion: TimeSuggestion, to routineSyncUuid: String) {
+        guard let routine = allRoutines.first(where: { $0.syncUuid == routineSyncUuid }),
+              let schedule = routine.setTimesSchedule else { return }
+        let now = TimeFormatters.nowMillis
+        var next = ScheduleSuggestions.apply(schedule, suggestion)
+        next.editedAtMillis = now
+        routine.setTimesJson = next.toJsonString()
+        routine.updatedAtMillis = now
+        persistAndNotify()
+    }
+
+    /// Suggestions for a routine, for the profile's owner only (docs/insights.md).
+    func suggestions(for routine: RoutineModel) -> [TimeSuggestion] {
+        guard routine.ruleType == .setTimes, let schedule = routine.setTimesSchedule else { return [] }
+        let profile = profiles.first { $0.syncUuid == routine.profileSyncUuid }
+        let shared = (profile?.memberUidsList.count ?? 0) > 1
+        if shared {
+            guard let owner = profile?.ownerUid, owner == authorProvider()?.uid else { return [] }
+        }
+        return ScheduleSuggestions.suggestSetTimes(
+            routineKey: routine.syncUuid,
+            schedule: schedule,
+            createdAtMillis: routine.createdAtMillis,
+            logMillis: logMillis(for: routine.syncUuid),
+            nowMillis: nowMillis / 60_000 * 60_000,
+            dismissed: settings.dismissedSuggestions
+        )
+    }
+
     /// "Reset tally": stop counting missed slots before now.
     func resetSetTimesTally(_ routineSyncUuid: String) {
         guard let routine = allRoutines.first(where: { $0.syncUuid == routineSyncUuid }),

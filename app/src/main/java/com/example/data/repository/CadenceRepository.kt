@@ -16,7 +16,9 @@ import com.example.data.local.entity.SyncTombstoneEntity
 import com.example.data.local.entity.TagEntity
 import com.example.data.preferences.SettingsDataStore
 import com.example.domain.engine.RoutineScheduleEngine
+import com.example.domain.engine.ScheduleSuggestions
 import com.example.domain.engine.SetTimesSchedule
+import com.example.domain.engine.TimeSuggestion
 import com.example.domain.engine.evaluateSetTimes
 import com.example.domain.engine.setTimesSchedule
 import com.example.domain.model.FocusPack
@@ -998,6 +1000,21 @@ class CadenceRepository(
 
     fun scheduleSetTimesAdvance(routine: RoutineEntity, slotMillis: Long) =
         reminderScheduler.scheduleSetTimesAdvance(routine, slotMillis)
+
+    /** Applies a schedule suggestion: moves one time. Counts as a schedule change. */
+    suspend fun applySetTimesSuggestion(routineId: Long, suggestion: TimeSuggestion) {
+        val routine = routineDao.getRoutineById(routineId) ?: return
+        val schedule = routine.setTimesSchedule() ?: return
+        val now = System.currentTimeMillis()
+        routineDao.updateRoutine(
+            routine.copy(
+                setTimesJson = ScheduleSuggestions.apply(schedule, suggestion).copy(editedAtMillis = now).toJson().toString(),
+                updatedAtMillis = now,
+            ),
+        )
+        refreshSetTimesDue(routineId, now, force = true)
+        notifyChanged()
+    }
 
     /** "Reset tally": stop counting missed slots before now. */
     suspend fun resetSetTimesTally(routineId: Long) {

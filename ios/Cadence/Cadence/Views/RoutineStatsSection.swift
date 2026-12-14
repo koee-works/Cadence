@@ -197,3 +197,33 @@ private struct HeatCell: Identifiable {
     let count: Int
     var id: Int { day * 24 + hour }
 }
+
+/// A smart schedule suggestion with its evidence, Apply and Not now.
+struct ScheduleSuggestionRow: View {
+    let suggestion: TimeSuggestion
+    let use24Hour: Bool
+    let onApply: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        let to = TimeFormatters.formatMinuteOfDay(suggestion.toMinutes, use24Hour: use24Hour)
+        let from = TimeFormatters.formatMinuteOfDay(suggestion.fromMinutes, use24Hour: use24Hour)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "sparkles").foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("You've logged this around **\(to)** on \(suggestion.around) of the last \(suggestion.matched) times. Move the \(from) time to \(to)?")
+                    Text("Based on \(suggestion.matched) logs over \(suggestion.spanDays) days. The missed tally starts again from the change.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Not Now", action: onDismiss).buttonStyle(.borderless)
+                Button("Move to \(to)", action: onApply).buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}

@@ -28,7 +28,9 @@ import com.example.data.sync.SyncProvider
 import com.example.data.sync.safeFirebaseAuthStateFlow
 import com.example.domain.engine.RoutineScheduleEngine
 import com.example.domain.engine.RoutineUrgency
+import com.example.domain.engine.ScheduleSuggestions
 import com.example.domain.engine.SetTimesStatus
+import com.example.domain.engine.TimeSuggestion
 import com.example.domain.engine.evaluateSetTimes
 import com.example.domain.model.FocusPack
 import com.example.ui.theme.ThemePreference
@@ -574,6 +576,19 @@ class CadenceViewModel(
             )
             repository.saveRoutine(entity, tagIds, startTimerImmediately)
             bannerMessage.value = if (existingId == null) "Created ${entity.name}" else "Updated ${entity.name}"
+        }
+    }
+
+    fun applySuggestion(routineId: Long, suggestion: TimeSuggestion) {
+        viewModelScope.launch {
+            repository.applySetTimesSuggestion(routineId, suggestion)
+            bannerMessage.value = "Moved to ${TimeFormatters.formatMinuteOfDay(suggestion.toMinutes, uiState.value.settings.use24HourFormat)}"
+        }
+    }
+
+    fun dismissSuggestion(key: String) {
+        viewModelScope.launch {
+            settingsDataStore.dismissSuggestion(key, System.currentTimeMillis() + ScheduleSuggestions.DISMISS_DAYS * 86_400_000L)
         }
     }
 

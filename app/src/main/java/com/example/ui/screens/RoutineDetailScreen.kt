@@ -61,7 +61,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.engine.setTimesSchedule
+import com.example.domain.engine.ScheduleSuggestions
+import com.example.domain.engine.TimeSuggestion
 import com.example.ui.components.RoutineStatsCard
+import com.example.ui.components.ScheduleSuggestionCard
 import com.example.ui.components.SetTimesPanel
 import com.example.R
 import com.example.data.local.entity.AlertQuality
@@ -93,6 +96,8 @@ fun RoutineDetailScreen(
     onToggleActive: (Long, Boolean) -> Unit,
     onDeleteRoutine: (Long) -> Unit,
     onResetSetTimesTally: (Long) -> Unit = {},
+    onApplySuggestion: (Long, TimeSuggestion) -> Unit = { _, _ -> },
+    onDismissSuggestion: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val item = uiState.routines.firstOrNull { it.routine.id == routineId }
@@ -281,6 +286,33 @@ fun RoutineDetailScreen(
                                 }
                             }
                         }
+                    }
+
+                    // Suggestions show to the profile's owner only (docs/insights.md).
+                    val profile = uiState.activeProfile
+                    val isShared = (profile?.memberUidsList()?.size ?: 0) > 1
+                    val isOwner = !isShared || (profile?.ownerUid != null && profile.ownerUid == uiState.currentUserUid)
+                    val suggestions = if (isOwner) {
+                        routine.setTimesSchedule()?.let { schedule ->
+                            ScheduleSuggestions.suggestSetTimes(
+                                routineKey = routine.syncUuid,
+                                schedule = schedule,
+                                createdAtMillis = routine.createdAtMillis,
+                                logMillis = routineLogs.map { it.loggedAtMillis },
+                                nowMillis = uiState.nowMillis / 60_000L * 60_000L,
+                                dismissed = uiState.settings.dismissedSuggestions,
+                            )
+                        }.orEmpty()
+                    } else {
+                        emptyList()
+                    }
+                    items(suggestions, key = { it.key }) { suggestion ->
+                        ScheduleSuggestionCard(
+                            suggestion = suggestion,
+                            use24Hour = uiState.settings.use24HourFormat,
+                            onApply = { onApplySuggestion(routine.id, suggestion) },
+                            onDismiss = { onDismissSuggestion(suggestion.key) },
+                        )
                     }
 
                     item {
