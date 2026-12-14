@@ -1,14 +1,14 @@
 # Insights: routine stats and smart scheduling
 
-Status: proposal. Builds on the "At Set Times" rule (docs/scheduled-times.md) for slot-based
+Status: agreed; builds after the At Set Times rule. Builds on the "At Set Times" rule (docs/scheduled-times.md) for slot-based
 stats and suggestions.
 
 Today the routine detail shows the average, shortest, and longest gap between logs. This plan
 adds three layers, each useful on its own:
 
 1. **Richer routine stats** on the routine detail screen.
-2. **An Insights overview** across routines.
-3. **Smart schedule suggestions** from logging history.
+2. **Smart schedule suggestions** from logging history, also on the routine detail screen.
+3. Later, if wanted: **an overview** across routines.
 
 Everything is computed on the device from the event logs already stored. Nothing new is sent
 anywhere, and it works with every sync option, including Local Only.
@@ -24,23 +24,17 @@ A **Stats** section with a range picker (7 days · 30 days · 90 days · All).
 | Time of day | Hour-by-weekday heat map | All |
 | On time | % logged by the due time, average lateness when late | From Logged Event, Loop in Day, Dependent Chain, At Set Times |
 | Missed | Tally and % of slots; which slots get missed most (e.g. "8 PM, weekends") | At Set Times |
-| Streak | Current and best run of days with every slot done (or at least one log) | All |
+| Streak | Current and best run of days with at least one completed log | All |
 | Who logged | Count per member | Shared profiles |
 
 Medians and ranges are used instead of averages, so one forgotten log doesn't skew the numbers.
 
-## 2. Insights overview
+## Later: an overview across routines
 
-A screen reached from Summary (or a fifth tab, see open questions) that compares routines:
+Not in the first version: Insights live in each routine's own summary. A cross-routine view
+(consistency ranking, busiest hours, drift) can be added later if it's wanted.
 
-- **Consistency ranking:** routines by on-time %, with the change from the previous period.
-- **Busiest hours:** a combined heat map of all logs.
-- **Drift:** routines whose typical log time has moved more than 30 minutes over the period.
-- **Missed this week:** At Set Times routines with missed slots.
-
-Tapping any row opens that routine's stats.
-
-## 3. Smart schedule suggestions
+## 2. Smart schedule suggestions
 
 Suggestions are explained, never applied silently: "You've logged this around **7:40 AM** on
 18 of the last 21 weekdays. Move the 8:00 AM time to 7:40 AM?" with **Apply** and **Not now**.
@@ -74,11 +68,10 @@ evidence. Learned models can come later if the simple version proves too blunt.
 
 1. At Set Times rule (docs/scheduled-times.md).
 2. Analytics module and the routine detail Stats section.
-3. Insights overview.
-4. Smart suggestions, starting with At Set Times.
+3. Smart suggestions on the routine detail, starting with At Set Times.
 
-## Open questions
+## Decisions
 
-1. **Where Insights lives:** inside the Summary tab (proposed, keeps four tabs), or a fifth tab?
-2. **Streaks:** count days with every slot done, or any day with at least one log?
-3. **Suggestions for shared profiles:** shown to the owner only, or to every member?
+- **Where:** in each routine's summary (the routine detail screen), not a separate tab.
+- **Streaks:** days with at least one completed log.
+- **Still open:** for shared profiles, whether suggestions show to the owner only or to everyone.

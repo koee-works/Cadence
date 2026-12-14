@@ -1,6 +1,6 @@
 # "At Set Times" schedule rule
 
-Status: proposal.
+Status: agreed; in progress.
 
 A fifth schedule rule for routines due at fixed clock times: "8:00 AM and 8:00 PM on
 weekdays", "9:00 PM every 3 days", "the 1st and 15th at noon", or a one-off "Dec 20 at 3 PM".
@@ -14,6 +14,7 @@ It sits next to From Logged Event, Loop in Day, Dependent Chain, and On-Demand.
 | **Repeat** | Toggle, on by default. Off means it runs only on the chosen dates |
 | **Pattern** (when repeating) | Every day · Days of the week (any of Mon–Sun) · Days of the month (any of 1–31, plus "last day") · Every N days, starting on a date |
 | **Dates** (when not repeating) | One or more specific dates |
+| **Grace period** | How long after a slot's time it can still be logged before it counts as missed: Until next slot (default) · 15 min · 30 min · 1 hour · 2 hours · 4 hours |
 
 Days of the month that don't exist in a month (the 31st in April) fall on the month's last day,
 unless "last day" is also chosen, in which case they're skipped.
@@ -31,10 +32,12 @@ Each time on each scheduled day is a **slot**. At any moment, a routine has:
   kept as extra logs (they still count in stats) but don't complete further slots.
 
 ### Missed slots
-- A slot that's still not done when the **next slot's time arrives** is **missed**: it's added to
-  the routine's missed tally, and the routine moves on to the next slot.
-- The last slot of a non-repeating schedule is missed at the end of its day.
-- The tally shows on the card and in stats, with a "Reset tally" action.
+- A slot that's still not done when its **grace period** ends is **missed**: it's added to the
+  routine's missed tally, and the routine moves on to the next slot. The grace period never
+  reaches past the next slot's time; "Until next slot" ends exactly there.
+- The last slot of a non-repeating schedule uses its grace period, or the end of its day for
+  "Until next slot".
+- The tally shows on the card and in stats, with a **Reset tally** action. Resetting is manual only.
 
 ### Why missed slots are worked out, not stored
 Slots and logs decide everything: a slot is done if a log matched it and missed if not. Every
@@ -62,6 +65,7 @@ All optional, so existing routines and older backups read as before.
 | `scheduleEveryNDays` | int, 2–365 | with `scheduleStartDate` |
 | `scheduleStartDate` | `yyyy-MM-dd` (local) | anchor for every N days |
 | `scheduleDates` | list of `yyyy-MM-dd` | when not repeating, up to 31 |
+| `scheduleGraceMinutes` | int, 0 = until next slot | 15, 30, 60, 120, or 240 |
 | `missedTallyResetAtMillis` | long | "Reset tally" |
 
 Times are local wall-clock times, so "8:00 AM" stays 8:00 AM across daylight-saving changes and
@@ -85,7 +89,6 @@ when travelling.
 Release the apps before deploying the new rules. An older app that syncs a routine with this
 rule won't understand it, so updating every device first matters more than usual.
 
-## Open questions
-1. **When a slot counts as missed:** when the next slot arrives (proposed), or after a fixed
-   grace period (say 1 hour)?
-2. **Reset tally:** manual only (proposed), or also weekly or monthly automatically?
+## Decisions
+- **Missed:** after the routine's grace period, chosen by the user (default "Until next slot").
+- **Reset tally:** manual only.
