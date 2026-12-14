@@ -5,6 +5,11 @@ const {
 } = require("@firebase/rules-unit-testing");
 const { test, before, after, beforeEach } = require("node:test");
 const fs = require("node:fs");
+const firebase = require("firebase/compat/app");
+require("firebase/compat/firestore");
+
+const serverTimestamp = () => firebase.firestore.FieldValue.serverTimestamp();
+const hoursFromNow = (h) => new Date(Date.now() + h * 60 * 60 * 1000);
 
 let testEnv;
 const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
@@ -368,16 +373,40 @@ test("Validation guards: reject unexpected fields, immutable mutations, bad enum
   );
 });
 
-function validProfileInviteDoc(ownerUid, code, profileSyncUuid, created = pastDate(10000)) {
+function validProfileInviteDoc(
+  ownerUid,
+  code,
+  profileSyncUuid,
+  created = pastDate(10000),
+  expiresAt = hoursFromNow(24)
+) {
   return {
     inviteCode: code,
     profileSyncUuid,
     profileName: "Baby Leo",
     ownerUid,
     ownerName: "Alice",
+    expiresAt,
     createdAt: created,
     updatedAt: created,
   };
+}
+
+/** Joins a shared profile the way the apps do: add yourself and use the invite up, together. */
+function joinWithCode(db, uid, profileSyncUuid, code, memberUids, memberNames) {
+  const batch = db.batch();
+  batch.update(db.collection("sharedProfiles").doc(profileSyncUuid), {
+    memberUids,
+    memberNames,
+    inviteCode: "",
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(db.collection("profileInvites").doc(code), {
+    usedByUid: uid,
+    usedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return batch.commit();
 }
 
 function validSharedProfileDoc(
@@ -568,12 +597,20 @@ test("Shared profiles & invites: join via invite code, shared collaboration, aut
     })
   );
 
-  // Bob joins legitimately with invite code (Action 3)
-  await assertSucceeds(
+  // Knowing the profile's ID is not enough: joining without using the invite fails
+  await assertFails(
     bobDb.collection("sharedProfiles").doc("sp-leo").update({
       memberUids: [ALICE_UID, BOB_UID],
       memberNames: { [ALICE_UID]: "Alice", [BOB_UID]: "Bob" },
       updatedAt: pastDate(500),
+    })
+  );
+
+  // Bob joins with the invite code (Action 3), which uses the code up
+  await assertSucceeds(
+    joinWithCode(bobDb, BOB_UID, "sp-leo", "H7K9-M2PQ", [ALICE_UID, BOB_UID], {
+      [ALICE_UID]: "Alice",
+      [BOB_UID]: "Bob",
     })
   );
 
@@ -691,3 +728,175 @@ test("Shared profiles & invites: join via invite code, shared collaboration, aut
   await assertSucceeds(aliceDb.collection("sharedProfiles").doc("sp-leo").delete());
 });
 
+
+test("Invite keycards: owner-only, expiring, single-use, and retired when a member is removed", async () => {
+  const created = pastDate(20000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const carolDb = testEnv.authenticatedContext("carol_cadence_789").firestore();
+  const CAROL_UID = "carol_cadence_789";
+  const assert = require("node:assert/strict");
+
+  await assertSucceeds(
+    aliceDb
+      .collection("sharedProfiles")
+      .doc("sp-leo")
+      .set(validSharedProfileDoc(ALICE_UID, "sp-leo", "H7K9-M2PQ", [ALICE_UID], { [ALICE_UID]: "Alice" }, created))
+  );
+
+  // Invites must expire within 24 hours (plus an hour of clock slack), and not in the past
+  await assertFails(
+    aliceDb.collection("profileInvites").doc("H7K9-M2PQ")
+      .set(validProfileInviteDoc(ALICE_UID, "H7K9-M2PQ", "sp-leo", created, hoursFromNow(48)))
+  );
+  await assertFails(
+    aliceDb.collection("profileInvites").doc("H7K9-M2PQ")
+      .set(validProfileInviteDoc(ALICE_UID, "H7K9-M2PQ", "sp-leo", created, pastDate(1000)))
+  );
+  const { expiresAt: _omitted, ...noExpiry } = validProfileInviteDoc(ALICE_UID, "H7K9-M2PQ", "sp-leo", created);
+  await assertFails(aliceDb.collection("profileInvites").doc("H7K9-M2PQ").set(noExpiry));
+
+  // Only the owner can issue a code, and only the profile's current code
+  await assertFails(
+    bobDb.collection("profileInvites").doc("H7K9-M2PQ")
+      .set(validProfileInviteDoc(BOB_UID, "H7K9-M2PQ", "sp-leo", created))
+  );
+  await assertFails(
+    aliceDb.collection("profileInvites").doc("AAAA-2222")
+      .set(validProfileInviteDoc(ALICE_UID, "AAAA-2222", "sp-leo", created))
+  );
+  await assertSucceeds(
+    aliceDb.collection("profileInvites").doc("H7K9-M2PQ")
+      .set(validProfileInviteDoc(ALICE_UID, "H7K9-M2PQ", "sp-leo", created))
+  );
+
+  // The expiry can't be extended later
+  await assertFails(
+    aliceDb.collection("profileInvites").doc("H7K9-M2PQ").update({
+      expiresAt: hoursFromNow(20),
+      updatedAt: pastDate(100),
+    })
+  );
+
+  // Bob can't mark the invite used without joining, or join without marking it used
+  await assertFails(
+    bobDb.collection("profileInvites").doc("H7K9-M2PQ").update({
+      usedByUid: BOB_UID,
+      usedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertFails(
+    bobDb.collection("sharedProfiles").doc("sp-leo").update({
+      memberUids: [ALICE_UID, BOB_UID],
+      memberNames: { [ALICE_UID]: "Alice", [BOB_UID]: "Bob" },
+      inviteCode: "",
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Bob joins with the code; the profile's code is cleared and the invite records who used it
+  await assertSucceeds(
+    joinWithCode(bobDb, BOB_UID, "sp-leo", "H7K9-M2PQ", [ALICE_UID, BOB_UID], {
+      [ALICE_UID]: "Alice",
+      [BOB_UID]: "Bob",
+    })
+  );
+  const afterJoin = await assertSucceeds(bobDb.collection("sharedProfiles").doc("sp-leo").get());
+  assert.equal(afterJoin.data().inviteCode, "");
+  const usedInvite = await assertSucceeds(bobDb.collection("profileInvites").doc("H7K9-M2PQ").get());
+  assert.equal(usedInvite.data().usedByUid, BOB_UID);
+
+  // Single use: Carol can't join with the same code
+  await assertFails(
+    joinWithCode(carolDb, CAROL_UID, "sp-leo", "H7K9-M2PQ", [ALICE_UID, BOB_UID, CAROL_UID], {
+      [ALICE_UID]: "Alice",
+      [BOB_UID]: "Bob",
+      [CAROL_UID]: "Carol",
+    })
+  );
+
+  // Expired codes don't work, even if the invite still exists
+  await assertSucceeds(
+    aliceDb.collection("sharedProfiles").doc("sp-leo").update({
+      inviteCode: "PQRS-2345",
+      updatedAt: pastDate(50),
+    })
+  );
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("profileInvites").doc("PQRS-2345")
+      .set(validProfileInviteDoc(ALICE_UID, "PQRS-2345", "sp-leo", created, pastDate(60000)));
+  });
+  await assertFails(
+    joinWithCode(carolDb, CAROL_UID, "sp-leo", "PQRS-2345", [ALICE_UID, BOB_UID, CAROL_UID], {
+      [ALICE_UID]: "Alice",
+      [BOB_UID]: "Bob",
+      [CAROL_UID]: "Carol",
+    })
+  );
+
+  // A fresh code lets Carol join
+  await assertSucceeds(
+    aliceDb.collection("sharedProfiles").doc("sp-leo").update({
+      inviteCode: "TUVW-6789",
+      updatedAt: pastDate(40),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("profileInvites").doc("TUVW-6789")
+      .set(validProfileInviteDoc(ALICE_UID, "TUVW-6789", "sp-leo", created))
+  );
+  await assertSucceeds(
+    joinWithCode(carolDb, CAROL_UID, "sp-leo", "TUVW-6789", [ALICE_UID, BOB_UID, CAROL_UID], {
+      [ALICE_UID]: "Alice",
+      [BOB_UID]: "Bob",
+      [CAROL_UID]: "Carol",
+    })
+  );
+
+  // The owner issues another code, then removes Bob
+  await assertSucceeds(
+    aliceDb.collection("sharedProfiles").doc("sp-leo").update({
+      inviteCode: "XYZA-2345",
+      updatedAt: pastDate(30),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("profileInvites").doc("XYZA-2345")
+      .set(validProfileInviteDoc(ALICE_UID, "XYZA-2345", "sp-leo", created))
+  );
+
+  // Removing a member must retire the current code
+  await assertFails(
+    aliceDb.collection("sharedProfiles").doc("sp-leo").update({
+      memberUids: [ALICE_UID, CAROL_UID],
+      memberNames: { [ALICE_UID]: "Alice", [CAROL_UID]: "Carol" },
+      updatedAt: pastDate(20),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("sharedProfiles").doc("sp-leo").update({
+      memberUids: [ALICE_UID, CAROL_UID],
+      memberNames: { [ALICE_UID]: "Alice", [CAROL_UID]: "Carol" },
+      inviteCode: "",
+      updatedAt: pastDate(10),
+    })
+  );
+
+  // The removed member can't get back in with the profile's ID or the retired code
+  await assertFails(bobDb.collection("sharedProfiles").doc("sp-leo").get());
+  await assertFails(
+    bobDb.collection("sharedProfiles").doc("sp-leo").update({
+      memberUids: [ALICE_UID, CAROL_UID, BOB_UID],
+      memberNames: { [ALICE_UID]: "Alice", [CAROL_UID]: "Carol", [BOB_UID]: "Bob" },
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertFails(
+    joinWithCode(bobDb, BOB_UID, "sp-leo", "XYZA-2345", [ALICE_UID, CAROL_UID, BOB_UID], {
+      [ALICE_UID]: "Alice",
+      [CAROL_UID]: "Carol",
+      [BOB_UID]: "Bob",
+    })
+  );
+});

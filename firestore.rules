@@ -281,11 +281,27 @@ service cloud.firestore {
       return code is string && code.matches('^[A-Z2-9]{4}-[A-Z2-9]{4}$');
     }
 
+    // The code currently stored on a shared profile: a valid code, or '' when there is no
+    // active invite (after it was used, revoked, or retired when a member was removed).
+    function isValidCurrentInviteCode(code) {
+      return code == '' || isValidInviteCode(code);
+    }
+
+    // An invite is a keycard: it must exist, belong to this profile, be unexpired, and unused.
+    function isUsableInvite(code, profileSyncId) {
+      return isValidInviteCode(code) &&
+             exists(/databases/$(database)/documents/profileInvites/$(code)) &&
+             get(/databases/$(database)/documents/profileInvites/$(code)).data.profileSyncUuid == profileSyncId &&
+             get(/databases/$(database)/documents/profileInvites/$(code)).data.expiresAt is timestamp &&
+             get(/databases/$(database)/documents/profileInvites/$(code)).data.expiresAt > request.time &&
+             !('usedByUid' in get(/databases/$(database)/documents/profileInvites/$(code)).data);
+    }
+
     function isValidSharedProfileDoc(data, docId) {
       return data.syncUuid == docId &&
              isValidId(data.syncUuid) &&
              isValidId(data.ownerUid) &&
-             isValidInviteCode(data.inviteCode) &&
+             isValidCurrentInviteCode(data.inviteCode) &&
              data.memberUids is list &&
              data.memberUids.size() >= 1 &&
              data.memberUids.size() <= 20 &&
@@ -383,37 +399,64 @@ service cloud.firestore {
     }
 
     match /profileInvites/{inviteCode} {
-      // Allow listing only your own invites; allow single-code lookup by signed-in users.
+      // Invites are keycards for joining a shared profile. Codes expire within 24 hours,
+      // work once, and only the profile's owner can issue them.
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      // Single-code lookup lets someone holding a code see which profile it opens.
       allow get: if isSignedIn() && isValidInviteCode(inviteCode);
       allow create: if isSignedIn() &&
                        isValidInviteCode(inviteCode) &&
                        incoming().keys().hasAll([
-                         'inviteCode', 'profileSyncUuid', 'profileName', 'ownerUid', 'createdAt', 'updatedAt'
+                         'inviteCode', 'profileSyncUuid', 'profileName', 'ownerUid', 'expiresAt',
+                         'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
                          'inviteCode', 'profileSyncUuid', 'profileName', 'ownerUid', 'ownerName',
-                         'createdAt', 'updatedAt'
+                         'expiresAt', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().inviteCode == inviteCode &&
                        isValidId(incoming().profileSyncUuid) &&
                        incoming().profileName is string && incoming().profileName.size() >= 1 && incoming().profileName.size() <= 120 &&
                        incoming().ownerUid == request.auth.uid &&
                        (!('ownerName' in incoming()) || (incoming().ownerName is string && incoming().ownerName.size() <= 120)) &&
+                       incoming().expiresAt is timestamp &&
+                       incoming().expiresAt > request.time &&
+                       // 24 hours, plus an hour for device clock differences.
+                       incoming().expiresAt <= request.time + duration.value(25, 'h') &&
+                       // Only the profile's owner can issue a code, and only the profile's current one.
+                       getAfter(/databases/$(database)/documents/sharedProfiles/$(incoming().profileSyncUuid)).data.ownerUid == request.auth.uid &&
+                       getAfter(/databases/$(database)/documents/sharedProfiles/$(incoming().profileSyncUuid)).data.inviteCode == inviteCode &&
                        isValidServerTimestamps(incoming());
       allow update: if isSignedIn() &&
                        isValidInviteCode(inviteCode) &&
-                       existing().ownerUid == request.auth.uid &&
                        incoming().ownerUid == existing().ownerUid &&
                        incoming().inviteCode == existing().inviteCode &&
                        incoming().profileSyncUuid == existing().profileSyncUuid &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().profileName is string && incoming().profileName.size() >= 1 && incoming().profileName.size() <= 120 &&
-                       (!('ownerName' in incoming()) || (incoming().ownerName is string && incoming().ownerName.size() <= 120)) &&
+                       incoming().expiresAt == existing().expiresAt &&
                        isValidServerTimestamps(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly([
-                         'profileName', 'ownerName', 'updatedAt'
-                       ]);
+                       (
+                         // Owner renaming the profile shown on the invite.
+                         (
+                           existing().ownerUid == request.auth.uid &&
+                           incoming().profileName is string && incoming().profileName.size() >= 1 && incoming().profileName.size() <= 120 &&
+                           (!('ownerName' in incoming()) || (incoming().ownerName is string && incoming().ownerName.size() <= 120)) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'profileName', 'ownerName', 'updatedAt'
+                           ])
+                         ) ||
+                         // Someone joining uses the code up, in the same write that adds them.
+                         (
+                           !('usedByUid' in existing()) &&
+                           existing().expiresAt > request.time &&
+                           incoming().usedByUid == request.auth.uid &&
+                           incoming().usedAt == request.time &&
+                           request.auth.uid in getAfter(/databases/$(database)/documents/sharedProfiles/$(existing().profileSyncUuid)).data.memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'usedByUid', 'usedAt', 'updatedAt'
+                           ])
+                         )
+                       );
       allow delete: if isSignedIn() && existing().ownerUid == request.auth.uid;
     }
 
@@ -452,7 +495,13 @@ service cloud.firestore {
                              'name', 'iconKey', 'colorArgb', 'packKey',
                              'inviteCode', 'memberUids', 'memberNames',
                              'updatedAtMillis', 'updatedAt'
-                           ])
+                           ]) &&
+                           // Removing a member retires the current invite code.
+                           (
+                             incoming().memberUids.hasAll(existing().memberUids) ||
+                             existing().inviteCode == '' ||
+                             incoming().inviteCode != existing().inviteCode
+                           )
                          ) ||
                          // Action 2: Existing member editing shared profile details (not inviteCode or memberUids)
                          (
@@ -465,14 +514,17 @@ service cloud.firestore {
                              'updatedAtMillis', 'updatedAt'
                            ])
                          ) ||
-                         // Action 3: New user joining with an active invite code (appends self to memberUids)
+                         // Action 3: Joining with the profile's current invite code (appends self to
+                         // memberUids). The same batch must use the invite up, which needs the code
+                         // itself: knowing the profile's ID is not enough. The code is then cleared.
                          (
                            !(request.auth.uid in existing().memberUids) &&
                            request.auth.uid in incoming().memberUids &&
                            incoming().memberUids.hasAll(existing().memberUids) &&
                            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
-                           exists(/databases/$(database)/documents/profileInvites/$(existing().inviteCode)) &&
-                           incoming().inviteCode == existing().inviteCode &&
+                           isUsableInvite(existing().inviteCode, profileSyncId) &&
+                           getAfter(/databases/$(database)/documents/profileInvites/$(existing().inviteCode)).data.usedByUid == request.auth.uid &&
+                           incoming().inviteCode == '' &&
                            incoming().name == existing().name &&
                            incoming().iconKey == existing().iconKey &&
                            incoming().colorArgb == existing().colorArgb &&
@@ -480,7 +532,7 @@ service cloud.firestore {
                            incoming().memberNames.diff(existing().memberNames).removedKeys().size() == 0 &&
                            incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid]) &&
                            incoming().diff(existing()).affectedKeys().hasOnly([
-                             'memberUids', 'memberNames', 'updatedAt'
+                             'memberUids', 'memberNames', 'inviteCode', 'updatedAt'
                            ])
                          ) ||
                          // Action 4: Non-owner member leaving the shared profile (removes self from memberUids)
