@@ -17,7 +17,7 @@ import {
   SyncAndBackupCard,
 } from '../components/SyncAndBackupComponents';
 import { FOCUS_PACKS } from '../models/focusPacks';
-import { ThemePreference } from '../models/types';
+import { AnimationStyle, ThemePreference } from '../models/types';
 import { getNotificationPermissionState } from '../notifications/browserAlerts';
 import { useCadenceStore } from '../store/useCadenceStore';
 import { formatMinuteOfDay } from '../utils/timeFormatters';
@@ -132,6 +132,43 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
           >
             <span className="switch-thumb" />
           </button>
+        </div>
+
+        <div className="col-gap-8" style={{ paddingTop: 4 }}>
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>Animations</div>
+            <div className="muted-text" style={{ fontSize: 12 }}>
+              {
+                {
+                  AUTO: 'Snappy, or none when your device asks to reduce motion',
+                  NONE: 'Changes happen instantly',
+                  SNAPPY: 'Quick and crisp',
+                  GRACEFUL: 'Slower and softer',
+                }[settings.animationStyle ?? 'AUTO']
+              }
+            </div>
+          </div>
+          <div className="segmented-bar" role="radiogroup" aria-label="Animations">
+            {(
+              [
+                ['AUTO', 'Auto'],
+                ['NONE', 'None'],
+                ['SNAPPY', 'Snappy'],
+                ['GRACEFUL', 'Graceful'],
+              ] as Array<[AnimationStyle, string]>
+            ).map(([style, label]) => (
+              <button
+                key={style}
+                type="button"
+                role="radio"
+                aria-checked={(settings.animationStyle ?? 'AUTO') === style}
+                className={`segmented-btn ${(settings.animationStyle ?? 'AUTO') === style ? 'active' : ''}`}
+                onClick={() => actions.setAnimationStyle(style)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

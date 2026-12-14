@@ -1,4 +1,32 @@
 :root,
+:root[data-motion="snappy"] {
+  /* Motion: one setting changes every transition (Settings > Appearance & Theme). */
+  --motion-short: 150ms;
+  --motion-medium: 200ms;
+  --motion-ease: cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+:root[data-motion="graceful"] {
+  --motion-short: 300ms;
+  --motion-medium: 450ms;
+  --motion-ease: cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+:root[data-motion="none"] {
+  --motion-short: 0ms;
+  --motion-medium: 0ms;
+}
+
+:root[data-motion="none"] *,
+:root[data-motion="none"] *::before,
+:root[data-motion="none"] *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+
+:root,
 :root[data-theme="light"] {
   --bg: #F2EDE3;
   --surface: #F2EDE3;
@@ -214,7 +242,7 @@ button {
   font-size: 12px;
   font-weight: 600;
   border-radius: var(--r-md);
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color var(--motion-short) var(--motion-ease), color var(--motion-short) var(--motion-ease);
 }
 
 .nav-item-btn .nav-pill {
@@ -224,7 +252,7 @@ button {
   width: 52px;
   height: 30px;
   border-radius: var(--r-pill);
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color var(--motion-short) var(--motion-ease), color var(--motion-short) var(--motion-ease);
 }
 
 .nav-item-btn.active {
@@ -311,7 +339,7 @@ button {
   font-weight: 700;
   font-size: 14px;
   box-shadow: var(--shadow-md);
-  transition: transform 140ms ease, box-shadow 140ms ease;
+  transition: transform var(--motion-short) var(--motion-ease), box-shadow var(--motion-short) var(--motion-ease);
 }
 
 .fab-extended:hover {
@@ -404,7 +432,7 @@ button {
   border: 1px solid transparent;
   font-weight: 600;
   font-size: 14px;
-  transition: filter 120ms ease, background-color 120ms ease, opacity 120ms ease;
+  transition: filter var(--motion-short) var(--motion-ease), background-color var(--motion-short) var(--motion-ease), opacity var(--motion-short) var(--motion-ease);
 }
 
 .btn-sm {
@@ -642,7 +670,7 @@ button {
   background: var(--surface-highest);
   padding: 0;
   flex-shrink: 0;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color var(--motion-short) var(--motion-ease), border-color var(--motion-short) var(--motion-ease);
 }
 
 .switch-toggle.on {
@@ -658,7 +686,7 @@ button {
   height: 20px;
   border-radius: 50%;
   background: var(--outline);
-  transition: transform 150ms ease, background-color 150ms ease;
+  transition: transform var(--motion-short) var(--motion-ease), background-color var(--motion-short) var(--motion-ease);
 }
 
 .switch-toggle.on .switch-thumb {
