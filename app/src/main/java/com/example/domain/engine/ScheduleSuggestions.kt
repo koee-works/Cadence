@@ -1,28 +1,34 @@
 package com.example.domain.engine
 
+import com.example.data.local.entity.RoutineEntity
+import com.example.data.local.entity.ScheduleRuleType
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-/** A suggestion to move one At Set Times time to when it's actually done. */
+enum class SuggestionKind { SET_TIME, INTERVAL, LOOP_START, DELAY }
+
+/** A suggested change to a routine's schedule, with its evidence. */
 data class TimeSuggestion(
-    /** Stable key for "Not now": routine + the time it would move. */
+    /** Stable key for "Not now": routine + what it would change. */
     val key: String,
+    val kind: SuggestionKind,
+    /** Current value: minute of day (SET_TIME, LOOP_START) or minutes (INTERVAL, DELAY). */
     val fromMinutes: Int,
     val toMinutes: Int,
-    /** Logs that completed this time's slots in the lookback. */
+    /** Samples behind it: logs, gaps, days or chains. */
     val matched: Int,
-    /** Of those, logged within 15 min of the suggested time. */
+    /** Of those, within the "around" tolerance of the suggested value. */
     val around: Int,
-    /** Days between the first and last matched log. */
+    /** Days between the first and last sample. */
     val spanDays: Int,
 )
 
 /**
- * Smart schedule suggestions (docs/insights.md, step 2). A port of
- * web/src/engine/scheduleSuggestions.ts; keep them in step (shared cases in
+ * Smart schedule suggestions (docs/insights.md, step 2) for every rule with a schedule. A port
+ * of web/src/engine/scheduleSuggestions.ts; keep them in step (shared cases in
  * ScheduleSuggestionsTest.kt and scheduleSuggestions.test.ts).
  */
 object ScheduleSuggestions {
@@ -34,65 +40,156 @@ object ScheduleSuggestions {
     const val EDIT_COOLDOWN_DAYS = 14
     const val DISMISS_DAYS = 30
     private const val AROUND_MINUTES = 15
+    private const val MAX_GAP_INTERVALS = 2.5
     private const val MINUTE = 60_000L
     private const val DAY = 86_400_000L
 
-    private fun round5(m: Double) = ((m / 5).roundToInt()) * 5
+    private data class Sample(val value: Double, val at: Long)
+    private data class Shift(val to: Int, val matched: Int, val around: Int, val spanDays: Int)
+
+    private fun roundTo(m: Double, step: Int) = (m / step).roundToInt() * step
     private fun wrap(m: Int) = ((m % 1440) + 1440) % 1440
 
-    fun suggestSetTimes(
-        routineKey: String,
-        schedule: SetTimesSchedule,
-        createdAtMillis: Long,
-        logMillis: List<Long>,
-        nowMillis: Long,
-        dismissed: Map<String, Long> = emptyMap(),
-        zone: ZoneId = ZoneId.systemDefault(),
-    ): List<TimeSuggestion> {
-        if (nowMillis - schedule.editedAtMillis < EDIT_COOLDOWN_DAYS * DAY) return emptyList()
-        val anchor = maxOf(createdAtMillis, schedule.editedAtMillis, nowMillis - LOOKBACK_DAYS * DAY)
-        val status = SetTimesEngine.evaluate(schedule, logMillis, anchor, nowMillis, zone)
+    /** The common test: enough samples over enough days, consistent, far enough from [current]. */
+    private fun shift(
+        samples: List<Sample>,
+        current: Int,
+        step: Int,
+        minShift: Int,
+        relativeSpread: Boolean = false,
+        aroundTolerance: (Int) -> Int = { AROUND_MINUTES },
+    ): Shift? {
+        if (samples.size < MIN_MATCHED_LOGS) return null
+        val ats = samples.map { it.at }
+        val spanDays = ((ats.max() - ats.min()) / DAY).toInt()
+        if (spanDays < MIN_SPAN_DAYS) return null
+        val sorted = samples.map { it.value }.sorted()
+        val median = percentile(sorted, 0.5)
+        val spreadLimit = if (relativeSpread) maxOf(MAX_SPREAD_MINUTES.toDouble(), median / 2) else MAX_SPREAD_MINUTES.toDouble()
+        if (percentile(sorted, 0.75) - percentile(sorted, 0.25) > spreadLimit) return null
+        val to = roundTo(median, step)
+        if (abs(to - current) < minShift) return null
+        val tolerance = aroundTolerance(to)
+        return Shift(to, sorted.size, sorted.count { abs(it - to) <= tolerance }, spanDays)
+    }
 
+    private fun percentile(sorted: List<Double>, p: Double): Double {
+        if (sorted.isEmpty()) return 0.0
+        val idx = (sorted.size - 1) * p
+        val lo = kotlin.math.floor(idx).toInt()
+        val hi = kotlin.math.ceil(idx).toInt()
+        return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo)
+    }
+
+    private fun minuteOfDay(millis: Long, zone: ZoneId) =
+        Instant.ofEpochMilli(millis).atZone(zone).let { it.hour * 60 + it.minute }
+
+    private fun dayOf(millis: Long, zone: ZoneId) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+
+    private fun setTimeSuggestions(routine: RoutineEntity, schedule: SetTimesSchedule, logs: List<Long>, from: Long, now: Long, zone: ZoneId): List<TimeSuggestion> {
+        val status = SetTimesEngine.evaluate(schedule, logs, from, now, zone)
         // Each completed slot: how far its log was from the slot's time, by the slot's time of day.
-        val byTime = mutableMapOf<Int, MutableList<Pair<Long, Long>>>() // offset minutes, log time
+        val byTime = mutableMapOf<Int, MutableList<Sample>>()
         for (slot in status.slots) {
             val logged = slot.loggedAtMillis ?: continue
             if (slot.state != SlotState.DONE) continue
-            val z = Instant.ofEpochMilli(slot.atMillis).atZone(zone)
-            val offset = ((logged - slot.atMillis).toDouble() / MINUTE).roundToLong()
-            byTime.getOrPut(z.hour * 60 + z.minute) { mutableListOf() } += offset to logged
+            val offset = ((logged - slot.atMillis).toDouble() / MINUTE).roundToLong().toDouble()
+            byTime.getOrPut(minuteOfDay(slot.atMillis, zone)) { mutableListOf() } += Sample(offset, logged)
         }
-
         val times = schedule.timesMinutes.distinct().sorted()
-        val out = mutableListOf<TimeSuggestion>()
-        for (from in times) {
-            val entries = byTime[from].orEmpty()
-            if (entries.size < MIN_MATCHED_LOGS) continue
-            val ats = entries.map { it.second }
-            val spanDays = ((ats.max() - ats.min()) / DAY).toInt()
-            if (spanDays < MIN_SPAN_DAYS) continue
-            val sorted = entries.map { it.first }.sorted()
-            if (RoutineStatsEngine.percentile(sorted, 0.75) - RoutineStatsEngine.percentile(sorted, 0.25) > MAX_SPREAD_MINUTES) continue
-            val shift = round5(RoutineStatsEngine.percentile(sorted, 0.5))
-            if (abs(shift) < MIN_SHIFT_MINUTES) continue
-            val to = wrap(from + shift)
+        return times.mapNotNull { t ->
+            val s = shift(byTime[t].orEmpty(), 0, 5, MIN_SHIFT_MINUTES) ?: return@mapNotNull null
+            val to = wrap(t + s.to)
             // Don't land on or cross another of the routine's times.
-            if (times.any { it != from && (it == to || (from < it) != (to < it)) }) continue
-            val key = "$routineKey:$from"
-            if ((dismissed[key] ?: 0L) > nowMillis) continue
-            out += TimeSuggestion(
-                key = key,
-                fromMinutes = from,
-                toMinutes = to,
-                matched = entries.size,
-                around = sorted.count { abs(it - shift) <= AROUND_MINUTES },
-                spanDays = spanDays,
-            )
+            if (times.any { it != t && (it == to || (t < it) != (to < it)) }) return@mapNotNull null
+            // Keys for this kind stay `uuid:minute`, as when only At Set Times had suggestions.
+            TimeSuggestion("${routine.syncUuid}:$t", SuggestionKind.SET_TIME, t, to, s.matched, s.around, s.spanDays)
         }
-        return out
     }
 
-    /** The schedule with a suggestion applied. */
+    private fun intervalSuggestion(routine: RoutineEntity, logs: List<Long>, sameDayOnly: Boolean, minimum: Int, zone: ZoneId): TimeSuggestion? {
+        val current = routine.intervalMinutes.coerceAtLeast(1)
+        val samples = mutableListOf<Sample>()
+        for (i in 1 until logs.size) {
+            if (sameDayOnly && dayOf(logs[i], zone) != dayOf(logs[i - 1], zone)) continue
+            val gap = (logs[i] - logs[i - 1]).toDouble() / MINUTE
+            if (gap > current * MAX_GAP_INTERVALS) continue
+            samples += Sample(gap, logs[i])
+        }
+        val median = if (samples.isEmpty()) current.toDouble() else percentile(samples.map { it.value }.sorted(), 0.5)
+        val s = shift(
+            samples,
+            current,
+            step = if (median < 120) 5 else 15,
+            minShift = maxOf(MIN_SHIFT_MINUTES, (current * 0.1).roundToInt()),
+            relativeSpread = true,
+            aroundTolerance = { maxOf(AROUND_MINUTES, (it * 0.1).roundToInt()) },
+        ) ?: return null
+        if (s.to < minimum) return null
+        return TimeSuggestion("${routine.syncUuid}:INTERVAL", SuggestionKind.INTERVAL, current, s.to, s.matched, s.around, s.spanDays)
+    }
+
+    private fun loopStartSuggestion(routine: RoutineEntity, logs: List<Long>, zone: ZoneId): TimeSuggestion? {
+        val firstByDay = linkedMapOf<java.time.LocalDate, Long>()
+        for (t in logs) firstByDay.putIfAbsent(dayOf(t, zone), t)
+        val samples = firstByDay.values.map { Sample(minuteOfDay(it, zone).toDouble(), it) }
+        val s = shift(samples, routine.loopWindowStartMinutes, 5, MIN_SHIFT_MINUTES) ?: return null
+        // Keep at least one interval inside the window.
+        if (s.to + maxOf(15, routine.intervalMinutes) > routine.loopWindowEndMinutes) return null
+        return TimeSuggestion("${routine.syncUuid}:LOOP_START", SuggestionKind.LOOP_START, routine.loopWindowStartMinutes, s.to, s.matched, s.around, s.spanDays)
+    }
+
+    private fun delaySuggestion(routine: RoutineEntity, logs: List<Long>, parentLogMillis: List<Long>, from: Long): TimeSuggestion? {
+        val parents = parentLogMillis.filter { it >= from }.sorted()
+        // Each prerequisite log and the first log after it, before the next prerequisite log.
+        val samples = mutableListOf<Sample>()
+        var li = 0
+        for (p in parents.indices) {
+            while (li < logs.size && logs[li] < parents[p]) li++
+            if (li >= logs.size) break
+            val next = parents.getOrNull(p + 1) ?: Long.MAX_VALUE
+            if (logs[li] < next) samples += Sample((logs[li] - parents[p]).toDouble() / MINUTE, logs[li])
+        }
+        val current = routine.dependencyDelayMinutes.coerceAtLeast(0)
+        val s = shift(samples, current, 5, MIN_SHIFT_MINUTES) ?: return null
+        return TimeSuggestion("${routine.syncUuid}:DELAY", SuggestionKind.DELAY, current, s.to.coerceAtLeast(0), s.matched, s.around, s.spanDays)
+    }
+
+    /** Suggestions for a routine. Empty when none qualify. */
+    fun suggestForRoutine(
+        routine: RoutineEntity,
+        logMillis: List<Long>,
+        nowMillis: Long,
+        parentLogMillis: List<Long> = emptyList(),
+        dismissed: Map<String, Long> = emptyMap(),
+        /** When this device last changed the routine's schedule (rules other than At Set Times). */
+        scheduleEditedAtMillis: Long? = null,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<TimeSuggestion> {
+        val schedule = if (routine.ruleType == ScheduleRuleType.SET_TIMES) routine.setTimesSchedule() else null
+        val edited = maxOf(schedule?.editedAtMillis ?: 0L, scheduleEditedAtMillis ?: 0L)
+        if (nowMillis - edited < EDIT_COOLDOWN_DAYS * DAY) return emptyList()
+        val from = maxOf(routine.createdAtMillis, edited, nowMillis - LOOKBACK_DAYS * DAY)
+        val logs = logMillis.filter { it in from..nowMillis }.sorted()
+        val out = when (routine.ruleType) {
+            ScheduleRuleType.SET_TIMES -> schedule?.let { setTimeSuggestions(routine, it, logs, from, nowMillis, zone) }.orEmpty()
+            ScheduleRuleType.AFTER_COMPLETION -> listOfNotNull(intervalSuggestion(routine, logs, false, 5, zone))
+            ScheduleRuleType.DAILY_LOOP -> listOfNotNull(loopStartSuggestion(routine, logs, zone), intervalSuggestion(routine, logs, true, 15, zone))
+            ScheduleRuleType.AFTER_DEPENDENCY -> listOfNotNull(delaySuggestion(routine, logs, parentLogMillis, from))
+            ScheduleRuleType.MANUAL_ONLY -> emptyList()
+        }
+        return out.filter { (dismissed[it.key] ?: 0L) <= nowMillis }
+    }
+
+    /** The At Set Times schedule with a SET_TIME suggestion applied. */
     fun apply(schedule: SetTimesSchedule, s: TimeSuggestion): SetTimesSchedule =
         schedule.copy(timesMinutes = schedule.timesMinutes.map { if (it == s.fromMinutes) s.toMinutes else it }.distinct().sorted())
+
+    /** The routine with an INTERVAL, LOOP_START or DELAY suggestion applied (fields only). */
+    fun apply(routine: RoutineEntity, s: TimeSuggestion): RoutineEntity = when (s.kind) {
+        SuggestionKind.INTERVAL -> routine.copy(intervalMinutes = s.toMinutes)
+        SuggestionKind.LOOP_START -> routine.copy(loopWindowStartMinutes = s.toMinutes)
+        SuggestionKind.DELAY -> routine.copy(dependencyDelayMinutes = s.toMinutes)
+        SuggestionKind.SET_TIME -> routine
+    }
 }

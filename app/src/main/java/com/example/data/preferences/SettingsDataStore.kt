@@ -36,6 +36,8 @@ data class UserSettings(
     val animationStyle: AnimationStyle = AnimationStyle.AUTO,
     /** Schedule suggestions hidden with "Not now": key → when that ends. This device only. */
     val dismissedSuggestions: Map<String, Long> = emptyMap(),
+    /** When this device last changed each routine's schedule (by sync UUID), for the suggestion cooldown. */
+    val scheduleEditedAt: Map<String, Long> = emptyMap(),
     val showSecondsInTimers: Boolean = true,
     val hasCompletedOnboarding: Boolean = false,
     val selectedFocusPacks: Set<String> = emptySet(),
@@ -73,6 +75,7 @@ class SettingsDataStore(private val context: Context) {
         val USE_24_HOUR_FORMAT = booleanPreferencesKey("use_24_hour_format")
         val ANIMATION_STYLE = stringPreferencesKey("animation_style")
         val DISMISSED_SUGGESTIONS = stringSetPreferencesKey("dismissed_suggestions")
+        val SCHEDULE_EDITED_AT = stringSetPreferencesKey("schedule_edited_at")
         val SHOW_SECONDS_IN_TIMERS = booleanPreferencesKey("show_seconds_in_timers")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val SELECTED_FOCUS_PACKS = stringSetPreferencesKey("selected_focus_packs")
@@ -113,10 +116,8 @@ class SettingsDataStore(private val context: Context) {
             animationStyle = prefs[Keys.ANIMATION_STYLE]
                 ?.let { name -> AnimationStyle.entries.firstOrNull { it.name == name } }
                 ?: AnimationStyle.AUTO,
-            dismissedSuggestions = prefs[Keys.DISMISSED_SUGGESTIONS].orEmpty().mapNotNull { entry ->
-                val until = entry.substringAfterLast('|').toLongOrNull() ?: return@mapNotNull null
-                entry.substringBeforeLast('|') to until
-            }.toMap(),
+            dismissedSuggestions = decodeTimes(prefs[Keys.DISMISSED_SUGGESTIONS]),
+            scheduleEditedAt = decodeTimes(prefs[Keys.SCHEDULE_EDITED_AT]),
             showSecondsInTimers = prefs[Keys.SHOW_SECONDS_IN_TIMERS] ?: true,
             hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
             selectedFocusPacks = prefs[Keys.SELECTED_FOCUS_PACKS] ?: emptySet(),
@@ -211,6 +212,24 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setUse24HourFormat(enabled: Boolean) {
         context.dataStore.edit { it[Keys.USE_24_HOUR_FORMAT] = enabled }
+    }
+
+    private fun decodeTimes(entries: Set<String>?): Map<String, Long> =
+        entries.orEmpty().mapNotNull { entry ->
+            val at = entry.substringAfterLast('|').toLongOrNull() ?: return@mapNotNull null
+            entry.substringBeforeLast('|') to at
+        }.toMap()
+
+    /** Notes that this device changed a routine's schedule. Drops entries past the cooldown. */
+    suspend fun noteScheduleEdited(routineSyncUuid: String, nowMillis: Long = System.currentTimeMillis()) {
+        val cutoff = nowMillis - 14L * 86_400_000L
+        context.dataStore.edit { prefs ->
+            val kept = prefs[Keys.SCHEDULE_EDITED_AT].orEmpty().filter { entry ->
+                val at = entry.substringAfterLast('|').toLongOrNull() ?: 0L
+                at > cutoff && entry.substringBeforeLast('|') != routineSyncUuid
+            }
+            prefs[Keys.SCHEDULE_EDITED_AT] = kept.toSet() + "$routineSyncUuid|$nowMillis"
+        }
     }
 
     /** "Not now" on a schedule suggestion, until [untilMillis]. Drops expired entries. */

@@ -18,6 +18,7 @@ import com.example.data.preferences.SettingsDataStore
 import com.example.domain.engine.RoutineScheduleEngine
 import com.example.domain.engine.ScheduleSuggestions
 import com.example.domain.engine.SetTimesSchedule
+import com.example.domain.engine.SuggestionKind
 import com.example.domain.engine.TimeSuggestion
 import com.example.domain.engine.evaluateSetTimes
 import com.example.domain.engine.setTimesSchedule
@@ -704,7 +705,18 @@ class CadenceRepository(
         }
 
         // At Set Times: changing the schedule restarts the tally; other edits keep it.
-        val previousSchedule = if (routine.id != 0L) routineDao.getRoutineById(routine.id)?.setTimesSchedule() else null
+        val previous = if (routine.id != 0L) routineDao.getRoutineById(routine.id) else null
+        val previousSchedule = previous?.setTimesSchedule()
+        // Note schedule changes on this device for the suggestion cooldown (not name, icon, tags…).
+        if (previous == null || previous.ruleType != routine.ruleType ||
+            previous.intervalMinutes != routine.intervalMinutes ||
+            previous.loopWindowStartMinutes != routine.loopWindowStartMinutes ||
+            previous.loopWindowEndMinutes != routine.loopWindowEndMinutes ||
+            previous.dependsOnRoutineId != routine.dependsOnRoutineId ||
+            previous.dependencyDelayMinutes != routine.dependencyDelayMinutes
+        ) {
+            settingsDataStore.noteScheduleEdited(routine.syncUuid, now)
+        }
         val incomingSchedule = if (routine.ruleType == ScheduleRuleType.SET_TIMES) SetTimesSchedule.sanitize(routine.setTimesJson) else null
         val setTimesJson = incomingSchedule?.let { incoming ->
             incoming.copy(
@@ -1002,17 +1014,35 @@ class CadenceRepository(
         reminderScheduler.scheduleSetTimesAdvance(routine, slotMillis)
 
     /** Applies a schedule suggestion: moves one time. Counts as a schedule change. */
-    suspend fun applySetTimesSuggestion(routineId: Long, suggestion: TimeSuggestion) {
+    suspend fun applySuggestion(routineId: Long, suggestion: TimeSuggestion) {
         val routine = routineDao.getRoutineById(routineId) ?: return
-        val schedule = routine.setTimesSchedule() ?: return
         val now = System.currentTimeMillis()
-        routineDao.updateRoutine(
-            routine.copy(
-                setTimesJson = ScheduleSuggestions.apply(schedule, suggestion).copy(editedAtMillis = now).toJson().toString(),
-                updatedAtMillis = now,
-            ),
-        )
-        refreshSetTimesDue(routineId, now, force = true)
+        if (suggestion.kind == SuggestionKind.SET_TIME) {
+            val schedule = routine.setTimesSchedule() ?: return
+            routineDao.updateRoutine(
+                routine.copy(
+                    setTimesJson = ScheduleSuggestions.apply(schedule, suggestion).copy(editedAtMillis = now).toJson().toString(),
+                    updatedAtMillis = now,
+                ),
+            )
+            refreshSetTimesDue(routineId, now, force = true)
+        } else {
+            val changed = ScheduleSuggestions.apply(routine, suggestion).copy(updatedAtMillis = now)
+            // Move the current due time with the change.
+            var nextDue = routine.nextDueAtMillis
+            if (routine.isActive && routine.snoozedUntilMillis == null) {
+                if (suggestion.kind == SuggestionKind.DELAY) {
+                    nextDue = nextDue?.plus((changed.dependencyDelayMinutes - routine.dependencyDelayMinutes) * 60_000L)
+                } else {
+                    routine.lastLoggedAtMillis?.let { nextDue = RoutineScheduleEngine.computeNextDueAfterLog(changed, it) }
+                }
+            }
+            val updated = changed.copy(nextDueAtMillis = nextDue)
+            routineDao.updateRoutine(updated)
+            reminderScheduler.scheduleForRoutine(updated, settingsDataStore.settingsFlow.first())
+        }
+        // No edit cooldown here: the applied value now matches the logs, so it won't be
+        // suggested again, and the routine's other suggestions stay.
         notifyChanged()
     }
 
