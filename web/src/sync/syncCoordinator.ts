@@ -96,6 +96,7 @@ function mergeCalDavItemsIntoDb(
         iconKey: item.iconKey ?? 'schedule',
         colorArgb: item.colorArgb ?? DEFAULT_SAGE_COLOR_ARGB,
         ruleType: item.ruleType ?? ('AFTER_COMPLETION' as const),
+        setTimes: item.setTimes,
         intervalMinutes: Math.max(1, item.intervalMinutes ?? 180),
         loopWindowStartMinutes: 7 * 60,
         loopWindowEndMinutes: 21 * 60,

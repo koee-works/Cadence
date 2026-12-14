@@ -12,6 +12,8 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         static let categoryId = "CADENCE_ROUTINE_REMINDER"
         static let logActionId = "CADENCE_ACTION_LOG_DONE"
         static let snoozeActionId = "CADENCE_ACTION_SNOOZE"
+        /// Slots queued after the current one for At Set Times routines.
+        static let extraSetTimesSlots = 3
     }
 
     override init() {
@@ -68,6 +70,28 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
         for routine in active {
             guard let due = routine.effectiveDueMillis else { continue }
+            scheduleReminder(for: routine, dueAtMillis: due, identifier: "cadence_routine_\(routine.syncUuid)", settings: settings, now: now)
+            // At Set Times: the app may not run between slots, so queue the next few as well.
+            if routine.ruleType == .setTimes, routine.snoozedUntilMillis == nil, let schedule = routine.setTimesSchedule {
+                var slot = due
+                for n in 1...Constants.extraSetTimesSlots {
+                    guard let next = SetTimesEngine.nextSlot(schedule, after: slot) else { break }
+                    scheduleReminder(for: routine, dueAtMillis: next, identifier: "cadence_routine_\(routine.syncUuid)_\(n)", settings: settings, now: now)
+                    slot = next
+                }
+            }
+        }
+    }
+
+    private func scheduleReminder(
+        for routine: RoutineModel,
+        dueAtMillis due: Int64,
+        identifier: String,
+        settings: SettingsStore,
+        now: Int64
+    ) {
+        let center = UNUserNotificationCenter.current()
+        do {
             var triggerMillis = RoutineScheduleEngine.computeReminderTriggerMillis(
                 dueAtMillis: due,
                 routineOffsetMinutes: routine.reminderOffsetMinutes,
@@ -80,7 +104,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                 if due > now {
                     triggerMillis = now + 5_000
                 } else {
-                    continue
+                    return
                 }
             }
 
@@ -113,7 +137,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
             let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fireDate)
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
             let request = UNNotificationRequest(
-                identifier: "cadence_routine_\(routine.syncUuid)",
+                identifier: identifier,
                 content: content,
                 trigger: trigger
             )
@@ -123,7 +147,8 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     func cancelReminder(routineSyncUuid: String) {
         UNUserNotificationCenter.current().removePendingNotificationRequests(
-            withIdentifiers: ["cadence_routine_\(routineSyncUuid)"]
+            withIdentifiers: ["cadence_routine_\(routineSyncUuid)"] +
+                (1...Constants.extraSetTimesSlots).map { "cadence_routine_\(routineSyncUuid)_\($0)" }
         )
     }
 

@@ -1,5 +1,6 @@
 package com.example.data.sync
 
+import com.example.domain.engine.setTimesSchedule
 import com.example.data.local.dao.EventLogDao
 import com.example.data.local.dao.ProfileDao
 import com.example.data.local.dao.RoutineDao
@@ -61,7 +62,7 @@ class SyncSnapshotStore(
         }
 
         return CadenceSyncSnapshot(
-            schemaVersion = CadenceSyncSnapshot.CURRENT_SCHEMA_VERSION,
+            schemaVersion = CadenceSyncSnapshot.CURRENT_SCHEMA_VERSION, // narrowed below
             exportedAtMillis = System.currentTimeMillis(),
             deviceId = deviceId,
             settings = portableSettings,
@@ -104,6 +105,7 @@ class SyncSnapshotStore(
                     iconKey = r.iconKey,
                     colorArgb = r.colorArgb,
                     ruleType = r.ruleType,
+                    setTimes = r.setTimesSchedule(),
                     intervalMinutes = r.intervalMinutes,
                     loopWindowStartMinutes = r.loopWindowStartMinutes,
                     loopWindowEndMinutes = r.loopWindowEndMinutes,
@@ -153,7 +155,7 @@ class SyncSnapshotStore(
                     deletedAtMillis = it.deletedAtMillis,
                 )
             },
-        )
+        ).let { it.copy(schemaVersion = CadenceSyncSnapshot.schemaFor(it.routines)) }
     }
 
     suspend fun mergeSnapshot(
@@ -336,6 +338,7 @@ class SyncSnapshotStore(
                     iconKey = remoteR.iconKey,
                     colorArgb = remoteR.colorArgb,
                     ruleType = remoteR.ruleType,
+                    setTimesJson = remoteR.setTimes?.toJson()?.toString(),
                     intervalMinutes = remoteR.intervalMinutes,
                     loopWindowStartMinutes = remoteR.loopWindowStartMinutes,
                     loopWindowEndMinutes = remoteR.loopWindowEndMinutes,
@@ -367,6 +370,7 @@ class SyncSnapshotStore(
                     iconKey = remoteR.iconKey,
                     colorArgb = remoteR.colorArgb,
                     ruleType = remoteR.ruleType,
+                    setTimesJson = remoteR.setTimes?.toJson()?.toString(),
                     intervalMinutes = remoteR.intervalMinutes,
                     loopWindowStartMinutes = remoteR.loopWindowStartMinutes,
                     loopWindowEndMinutes = remoteR.loopWindowEndMinutes,
@@ -556,6 +560,7 @@ class SyncSnapshotStore(
                 iconKey = r.iconKey,
                 colorArgb = r.colorArgb,
                 ruleType = r.ruleType,
+                setTimesJson = r.setTimes?.toJson()?.toString(),
                 intervalMinutes = r.intervalMinutes,
                 loopWindowStartMinutes = r.loopWindowStartMinutes,
                 loopWindowEndMinutes = r.loopWindowEndMinutes,

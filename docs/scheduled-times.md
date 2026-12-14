@@ -54,19 +54,25 @@ or, for early logs, the window before its own time that follows the previous slo
 
 All optional, so existing routines and older backups read as before.
 
+`ruleType` gains `SET_TIMES`. A routine with that rule carries one `setTimes` object (Android stores it as JSON in the
+`setTimesJson` column):
+
 | Field | Type | Notes |
-| --- | --- | --- |
-| `ruleType` | adds `SET_TIMES` | |
-| `scheduleTimesMinutes` | list of int (0–1439) | sorted, 1–12 entries |
-| `scheduleRepeats` | bool | default true |
-| `schedulePattern` | `DAILY` · `DAYS_OF_WEEK` · `DAYS_OF_MONTH` · `EVERY_N_DAYS` | when repeating |
-| `scheduleDaysOfWeek` | int bitmask, Mon = 1 … Sun = 64 | |
-| `scheduleDaysOfMonth` | list of int, 1–31, 0 = last day | |
-| `scheduleEveryNDays` | int, 2–365 | with `scheduleStartDate` |
-| `scheduleStartDate` | `yyyy-MM-dd` (local) | anchor for every N days |
-| `scheduleDates` | list of `yyyy-MM-dd` | when not repeating, up to 31 |
-| `scheduleGraceMinutes` | int, 0 = until next slot | 15, 30, 60, 120, or 240 |
-| `missedTallyResetAtMillis` | long | "Reset tally" |
+|---|---|---|
+| `timesMinutes` | list of int (0–1439) | sorted, 1–12 entries |
+| `repeats` | bool | default true |
+| `pattern` | `DAILY` · `DAYS_OF_WEEK` · `DAYS_OF_MONTH` · `EVERY_N_DAYS` | when repeating |
+| `daysOfWeek` | int bitmask, Mon = 1 … Sun = 64 | |
+| `daysOfMonth` | list of int, 1–31, 0 = last day | |
+| `everyNDays` | int, 2–365 | with `startDate` |
+| `startDate` | `yyyy-MM-dd` (local) | anchor for every N days |
+| `dates` | list of `yyyy-MM-dd` | when not repeating, up to 31 |
+| `graceMinutes` | int, 0 = until next slot | 15, 30, 60, 120, or 240 |
+| `editedAtMillis` | long | last change to the schedule; the tally starts again from here |
+| `tallyResetAtMillis` | long or null | "Reset tally" |
+
+Slots are counted from the latest of the routine's creation, `editedAtMillis` and
+`tallyResetAtMillis`. A routine whose schedule is missing or unreadable is treated as On-Demand.
 
 Times are local wall-clock times, so "8:00 AM" stays 8:00 AM across daylight-saving changes and
 when travelling.
@@ -80,14 +86,16 @@ when travelling.
 - **Card and detail**: next slot ("Next: 8:00 PM"), today's slots as done / missed / upcoming,
   and the missed tally.
 - **Reminders**: scheduled for the current slot, as today.
-- **Sync, backups, folder sync**: the new fields. Backups move to schema version 2; older apps
-  then skip newer files instead of dropping the fields ("Update Cadence").
+- **Sync, backups, folder sync**: the new fields. Backups and folder files say schema version 2
+  only once a routine uses this rule; older apps then skip those files instead of dropping the
+  schedule ("Update Cadence"). Firestore documents carry `setTimes` only for this rule.
 - **Firestore rules**: the new rule type and fields for private and shared routines, with tests.
 - **Room** (Android v7) and **SwiftData** (iOS): new columns and properties.
 
 ## Rollout
-Release the apps before deploying the new rules. An older app that syncs a routine with this
-rule won't understand it, so updating every device first matters more than usual.
+The new Firestore rules accept everything the old ones did, so they can be deployed any time;
+they're needed before a routine with this rule can sync through Google. Update every device
+before using the rule: an older app doesn't understand it.
 
 ## Decisions
 - **Missed:** after the routine's grace period, chosen by the user (default "Until next slot").

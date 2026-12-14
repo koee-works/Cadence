@@ -225,14 +225,16 @@ export function mergeSnapshots(
     if (snapshot.settings) settings = snapshot.settings;
   }
 
+  const routines = mergeRecords(ranked, (s) => s.routines, tombstones);
   return {
-    schemaVersion: CURRENT_BACKUP_SCHEMA_VERSION,
+    // As in exportSnapshot: schema 2 only once a routine needs it.
+    schemaVersion: routines.some((r) => r.ruleType === 'SET_TIMES') ? CURRENT_BACKUP_SCHEMA_VERSION : 1,
     exportedAtMillis: ranked.reduce((max, s) => Math.max(max, s.exportedAtMillis), 0),
     deviceId,
     settings,
     profiles: mergeRecords(ranked, (s) => s.profiles, tombstones),
     tags: mergeRecords(ranked, (s) => s.tags, tombstones),
-    routines: mergeRecords(ranked, (s) => s.routines, tombstones),
+    routines,
     eventLogs: mergeRecords(ranked, (s) => s.eventLogs, tombstones),
     tombstones: [...tombstones.values()].sort(bySyncUuid),
   };

@@ -168,6 +168,8 @@ struct SyncRoutineRecord: Codable, Equatable, Sendable {
     var tagSyncUuids: [String] = []
     var createdAtMillis: Int64 = 0
     var updatedAtMillis: Int64 = 0
+    /// The schedule for SET_TIMES routines.
+    var setTimes: SetTimesSchedule? = nil
 }
 
 struct SyncEventLogRecord: Codable, Equatable, Sendable {
@@ -195,7 +197,14 @@ struct SyncTombstoneRecord: Codable, Equatable, Sendable {
 }
 
 struct CadenceSyncSnapshot: Codable, Sendable {
-    static let currentSchemaVersion = 1
+    // 2: routines can use SET_TIMES and carry `setTimes`. Exports say 2 only when a routine
+    // uses it; older apps skip those files instead of dropping the schedule.
+    static let currentSchemaVersion = 2
+
+    /// The schema a snapshot needs: 2 once a routine uses At Set Times, else 1.
+    static func schema(for routines: [SyncRoutineRecord]) -> Int {
+        routines.contains { $0.ruleType == ScheduleRuleType.setTimes.rawValue } ? currentSchemaVersion : 1
+    }
 
     var schemaVersion: Int = currentSchemaVersion
     var exportedAtMillis: Int64 = TimeFormatters.nowMillis

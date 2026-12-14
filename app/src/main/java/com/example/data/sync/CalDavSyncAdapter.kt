@@ -1,5 +1,7 @@
 package com.example.data.sync
 
+import com.example.domain.engine.SetTimesSchedule
+import com.example.domain.engine.setTimesSchedule
 import com.example.data.local.entity.AlertQuality
 import com.example.data.local.entity.RoutineWithTagsRelation
 import com.example.data.local.entity.ScheduleRuleType
@@ -31,6 +33,7 @@ data class CalDavTodoItem(
     val categories: List<String>,
     val profileName: String?,
     val ruleType: ScheduleRuleType?,
+    val setTimes: SetTimesSchedule? = null,
     val intervalMinutes: Int?,
     val colorArgb: Long?,
     val iconKey: String?,
@@ -104,6 +107,9 @@ object ICalVTodoCodec {
             appendLine("X-CADENCE-SYNC-UUID:${r.syncUuid}")
             appendLine("X-CADENCE-PROFILE-NAME:${escapeText(profileName)}")
             appendLine("X-CADENCE-RULE:${r.ruleType.name}")
+            if (r.ruleType == ScheduleRuleType.SET_TIMES) {
+                r.setTimesSchedule()?.let { appendLine("X-CADENCE-SET-TIMES:${escapeText(it.toJson().toString())}") }
+            }
             appendLine("X-CADENCE-INTERVAL:${r.intervalMinutes}")
             appendLine("X-CADENCE-ICON:${r.iconKey}")
             appendLine("X-CADENCE-COLOR:${r.colorArgb}")
@@ -168,6 +174,7 @@ object ICalVTodoCodec {
             .map { unescapeText(it).trim() }
             .filter { it.isNotEmpty() }
 
+        val setTimes = props["X-CADENCE-SET-TIMES"]?.let { SetTimesSchedule.sanitize(unescapeText(it)) }
         return CalDavTodoItem(
             href = href,
             syncUuid = syncUuid,
@@ -179,7 +186,10 @@ object ICalVTodoCodec {
             lastModifiedMillis = lastModifiedMillis,
             categories = categories,
             profileName = props["X-CADENCE-PROFILE-NAME"]?.let(::unescapeText)?.takeIf { it.isNotBlank() },
-            ruleType = ScheduleRuleType.entries.firstOrNull { it.name == props["X-CADENCE-RULE"]?.trim() },
+            ruleType = ScheduleRuleType.entries.firstOrNull { it.name == props["X-CADENCE-RULE"]?.trim() }
+                // A rule we can't run without its schedule falls back to On-Demand.
+                ?.let { if (it == ScheduleRuleType.SET_TIMES && setTimes == null) ScheduleRuleType.MANUAL_ONLY else it },
+            setTimes = setTimes,
             intervalMinutes = props["X-CADENCE-INTERVAL"]?.trim()?.toIntOrNull(),
             colorArgb = props["X-CADENCE-COLOR"]?.trim()?.toLongOrNull(),
             iconKey = props["X-CADENCE-ICON"]?.trim()?.takeIf { it.isNotBlank() },

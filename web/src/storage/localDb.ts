@@ -1,3 +1,4 @@
+import { SetTimesSchedule, evaluateRoutineSetTimes } from '../engine/setTimesSchedule';
 import {
   computeDependencyTriggeredDue,
   computeInitialNextDue,
@@ -447,6 +448,70 @@ export interface SaveRoutineInput {
   customReminderText: string;
   tagIds: number[];
   startTimerImmediately: boolean;
+  /** The schedule, when ruleType is SET_TIMES. */
+  setTimes?: SetTimesSchedule | null;
+}
+
+/** True if two schedules would produce different slots. */
+function scheduleChanged(a: SetTimesSchedule | null | undefined, b: SetTimesSchedule | null | undefined): boolean {
+  const key = (s: SetTimesSchedule | null | undefined) =>
+    s
+      ? JSON.stringify([
+          [...s.timesMinutes].sort((x, y) => x - y),
+          s.repeats,
+          s.pattern,
+          s.daysOfWeek,
+          [...s.daysOfMonth].sort((x, y) => x - y),
+          s.everyNDays,
+          s.startDate,
+          [...s.dates].sort(),
+          s.graceMinutes,
+        ])
+      : '';
+  return key(a) !== key(b);
+}
+
+/**
+ * Brings each SET_TIMES routine's nextDueAtMillis up to date with its logs: the current
+ * slot's time, or null when a one-off schedule has finished. Returns the same state object
+ * when nothing changed. Reminders and urgency read nextDueAtMillis, so this runs after every
+ * change and on a timer (missed slots move the routine on without any change).
+ */
+export function refreshSetTimesDue(state: CadenceDatabaseState, nowMillis = Date.now()): CadenceDatabaseState {
+  let changed = false;
+  const routines = state.routines.map((r) => {
+    if (r.ruleType !== 'SET_TIMES') return r;
+    let due: number | null = null;
+    if (r.isActive && r.setTimes) {
+      const logs = state.eventLogs.filter((l) => l.routineId === r.id).map((l) => l.loggedAtMillis);
+      due = evaluateRoutineSetTimes(r, logs, nowMillis)?.current?.atMillis ?? null;
+    }
+    // A snooze ends once the slot it was for is over.
+    const snooze = r.snoozedUntilMillis != null && due !== r.nextDueAtMillis ? null : r.snoozedUntilMillis;
+    if (due === r.nextDueAtMillis && snooze === r.snoozedUntilMillis) return r;
+    changed = true;
+    return { ...r, nextDueAtMillis: due, snoozedUntilMillis: snooze };
+  });
+  return changed ? { ...state, routines } : state;
+}
+
+/** "Reset tally": stop counting missed slots before now. */
+export function applyResetSetTimesTally(
+  state: CadenceDatabaseState,
+  routineId: number,
+  nowMillis = Date.now(),
+): CadenceDatabaseState {
+  return refreshSetTimesDue(
+    {
+      ...state,
+      routines: state.routines.map((r) =>
+        r.id === routineId && r.setTimes
+          ? { ...r, setTimes: { ...r.setTimes, tallyResetAtMillis: nowMillis }, updatedAtMillis: nowMillis }
+          : r,
+      ),
+    },
+    nowMillis,
+  );
 }
 
 export function applySaveRoutine(
@@ -498,6 +563,18 @@ export function applySaveRoutine(
     createdAtMillis: existing?.createdAtMillis ?? nowMillis,
     syncUuid: existing?.syncUuid ?? generateUuid(),
     updatedAtMillis: nowMillis,
+    setTimes:
+      input.setTimes != null
+        ? {
+            ...input.setTimes,
+            // Changing the schedule starts the tally again from now; other edits keep it.
+            editedAtMillis:
+              existing?.setTimes && !scheduleChanged(existing.setTimes, input.setTimes)
+                ? existing.setTimes.editedAtMillis
+                : nowMillis,
+            tallyResetAtMillis: existing?.setTimes?.tallyResetAtMillis ?? null,
+          }
+        : (existing?.setTimes ?? null),
   };
 
   let computedNextDue: number | null;

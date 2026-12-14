@@ -194,7 +194,7 @@ class AlertQualityTest {
                     routineId = 42L,
                     uiState = uiState,
                     onBack = {},
-                    onSaveRoutine = { _, _, _, _, _, _, _, _, _, _, _, _, alertQuality, _, _, _, _ ->
+                    onSaveRoutine = { _, _, _, _, _, _, _, _, _, _, _, _, alertQuality, _, _, _, _, _ ->
                         savedQuality = alertQuality
                     },
                     onCreateTag = { _, _, _ -> },

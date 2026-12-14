@@ -347,6 +347,14 @@ struct DashboardView: View {
                         .font(.caption)
                         .foregroundStyle(palette.onSurfaceVariant)
                 }
+                if let missed = store.setTimesStatus(for: routine)?.missedCount, missed > 0 {
+                    Text("\(missed) missed")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(palette.overdueContainer, in: Capsule())
+                        .foregroundStyle(palette.overdueContent)
+                }
                 Spacer()
                 Button {
                     quickLogRoutine = routine

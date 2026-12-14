@@ -74,7 +74,10 @@ import com.example.R
 import com.example.data.local.entity.AlertQuality
 import com.example.data.local.entity.ScheduleRuleType
 import com.example.notifications.NotificationHelper
+import com.example.domain.engine.SetTimesSchedule
+import com.example.domain.engine.setTimesSchedule
 import com.example.ui.components.CategorizedIconPicker
+import com.example.ui.components.SetTimesEditorBlock
 import com.example.ui.components.TagChipPill
 import com.example.ui.components.TagEditorDialog
 import com.example.ui.theme.LocalCadenceColors
@@ -106,6 +109,7 @@ fun RoutineEditorScreen(
         customReminderText: String,
         tagIds: List<Long>,
         startTimerImmediately: Boolean,
+        setTimesJson: String?,
     ) -> Unit,
     onCreateTag: (name: String, colorArgb: Long, iconKey: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -185,6 +189,11 @@ fun RoutineEditorScreen(
         mutableStateOf(existing?.tags?.map { it.id }?.toLongArray() ?: LongArray(0))
     }
     var startTimerImmediately by rememberSaveable(routineId) { mutableStateOf(true) }
+    // At Set Times schedule, kept as JSON so it survives configuration changes.
+    var setTimesJson by rememberSaveable(routineId) {
+        mutableStateOf((existing?.routine?.setTimesSchedule() ?: SetTimesSchedule()).toJson().toString())
+    }
+    val setTimes = remember(setTimesJson) { SetTimesSchedule.sanitize(setTimesJson) ?: SetTimesSchedule(timesMinutes = emptyList()) }
     var showCreateTagDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(routineId, existing?.routine?.id) {
@@ -203,6 +212,7 @@ fun RoutineEditorScreen(
             alertQuality = existing.routine.alertQuality
             reminderOffsetMinutes = existing.routine.reminderOffsetMinutes
             customReminderText = existing.routine.customReminderText
+            existing.routine.setTimesSchedule()?.let { setTimesJson = it.toJson().toString() }
             selectedTagIdArray = existing.tags.map { it.id }.toLongArray()
             initializedFromExisting = true
         }
@@ -213,7 +223,8 @@ fun RoutineEditorScreen(
     }
 
     val canSave = name.isNotBlank() &&
-        (ruleType != ScheduleRuleType.AFTER_DEPENDENCY || dependsOnId != null)
+        (ruleType != ScheduleRuleType.AFTER_DEPENDENCY || dependsOnId != null) &&
+        (ruleType != ScheduleRuleType.SET_TIMES || setTimes.problem() == null)
 
     Scaffold(
         modifier = modifier,
@@ -249,6 +260,7 @@ fun RoutineEditorScreen(
                                 customReminderText,
                                 selectedTagIdArray.toList(),
                                 startTimerImmediately,
+                                if (ruleType == ScheduleRuleType.SET_TIMES) setTimesJson else null,
                             )
                             onBack()
                         },
@@ -374,6 +386,11 @@ fun RoutineEditorScreen(
                                     ScheduleRuleType.AFTER_COMPLETION,
                                     "From Logged Event",
                                     "Flexible timer starts from whenever you log now (e.g., +3h)",
+                                ),
+                                Triple(
+                                    ScheduleRuleType.SET_TIMES,
+                                    "At Set Times",
+                                    "Due at chosen times on chosen days (e.g., 8 AM and 8 PM on weekdays)",
                                 ),
                                 Triple(
                                     ScheduleRuleType.DAILY_LOOP,
@@ -517,6 +534,12 @@ fun RoutineEditorScreen(
                                     }
                                 }
                                 ScheduleRuleType.MANUAL_ONLY -> Unit
+                                ScheduleRuleType.SET_TIMES -> SetTimesEditorBlock(
+                                    schedule = setTimes,
+                                    // The tally fields are the repository's to set.
+                                    onChange = { setTimesJson = it.toJson().toString() },
+                                    use24Hour = uiState.settings.use24HourFormat,
+                                )
                             }
                         }
                     }

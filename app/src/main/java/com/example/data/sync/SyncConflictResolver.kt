@@ -157,14 +157,15 @@ object SyncConflictResolver {
             }
         }
 
+        val routines = mergeRecords(ranked, { it.routines }, { it.syncUuid }, { it.updatedAtMillis }, tombstones)
         return CadenceSyncSnapshot(
-            schemaVersion = CadenceSyncSnapshot.CURRENT_SCHEMA_VERSION,
+            schemaVersion = CadenceSyncSnapshot.schemaFor(routines),
             exportedAtMillis = ranked.maxOfOrNull { it.exportedAtMillis } ?: 0L,
             deviceId = deviceId,
             settings = ranked.lastOrNull { it.settings != null }?.settings,
             profiles = mergeRecords(ranked, { it.profiles }, { it.syncUuid }, { it.updatedAtMillis }, tombstones),
             tags = mergeRecords(ranked, { it.tags }, { it.syncUuid }, { it.updatedAtMillis }, tombstones),
-            routines = mergeRecords(ranked, { it.routines }, { it.syncUuid }, { it.updatedAtMillis }, tombstones),
+            routines = routines,
             eventLogs = mergeRecords(ranked, { it.eventLogs }, { it.syncUuid }, { it.updatedAtMillis }, tombstones),
             tombstones = tombstones.values.sortedBy { it.syncUuid },
         )

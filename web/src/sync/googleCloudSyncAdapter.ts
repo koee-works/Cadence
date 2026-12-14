@@ -1,3 +1,4 @@
+import { sanitizeSetTimes } from '../engine/setTimesSchedule';
 import { FirebaseApp, getApps, initializeApp, deleteApp } from 'firebase/app';
 import {
   Auth,
@@ -238,6 +239,7 @@ const VALID_RULES: ScheduleRuleType[] = [
   'DAILY_LOOP',
   'AFTER_DEPENDENCY',
   'MANUAL_ONLY',
+  'SET_TIMES',
 ];
 
 const VALID_ALERTS: AlertQuality[] = [
@@ -360,6 +362,8 @@ function parseRoutineDoc(snap: DocumentSnapshot<DocumentData>): SyncRoutineRecor
   const tagSyncUuids = Array.isArray(data.tagSyncUuids)
     ? data.tagSyncUuids.filter((x): x is string => typeof x === 'string')
     : [];
+  // A schedule that's missing or unreadable leaves the routine as On-Demand.
+  const setTimes = sanitizeSetTimes(data.setTimes);
   return {
     syncUuid,
     profileSyncUuid,
@@ -367,7 +371,8 @@ function parseRoutineDoc(snap: DocumentSnapshot<DocumentData>): SyncRoutineRecor
     notes: typeof data.notes === 'string' ? data.notes : '',
     iconKey: typeof data.iconKey === 'string' ? data.iconKey : 'schedule',
     colorArgb: asNumber(data.colorArgb, DEFAULT_SAGE_COLOR_ARGB),
-    ruleType,
+    ruleType: ruleType === 'SET_TIMES' && !setTimes ? 'MANUAL_ONLY' : ruleType,
+    setTimes,
     intervalMinutes: Math.max(1, asNumber(data.intervalMinutes, 180)),
     loopWindowStartMinutes: Math.max(0, Math.min(1439, asNumber(data.loopWindowStartMinutes, 7 * 60))),
     loopWindowEndMinutes: Math.max(0, Math.min(1439, asNumber(data.loopWindowEndMinutes, 21 * 60))),
@@ -702,6 +707,8 @@ export async function pushMergedGoogleCloudSnapshot(
             iconKey: cleanIcon,
             colorArgb: r.colorArgb,
             ruleType: r.ruleType,
+            // Only SET_TIMES routines carry the key, so other routines still sync under older rules.
+            ...(r.ruleType === 'SET_TIMES' && r.setTimes ? { setTimes: r.setTimes } : {}),
             intervalMinutes: Math.max(1, Math.min(525600, r.intervalMinutes)),
             loopWindowStartMinutes: Math.max(0, Math.min(1439, r.loopWindowStartMinutes)),
             loopWindowEndMinutes: Math.max(0, Math.min(1439, r.loopWindowEndMinutes)),
@@ -731,6 +738,8 @@ export async function pushMergedGoogleCloudSnapshot(
           iconKey: cleanIcon,
           colorArgb: r.colorArgb,
           ruleType: r.ruleType,
+          // Only SET_TIMES routines carry the key, so other routines still sync under older rules.
+          ...(r.ruleType === 'SET_TIMES' && r.setTimes ? { setTimes: r.setTimes } : {}),
           intervalMinutes: Math.max(1, Math.min(525600, r.intervalMinutes)),
           loopWindowStartMinutes: Math.max(0, Math.min(1439, r.loopWindowStartMinutes)),
           loopWindowEndMinutes: Math.max(0, Math.min(1439, r.loopWindowEndMinutes)),
@@ -761,6 +770,8 @@ export async function pushMergedGoogleCloudSnapshot(
           iconKey: cleanIcon,
           colorArgb: r.colorArgb,
           ruleType: r.ruleType,
+          // Only SET_TIMES routines carry the key, so other routines still sync under older rules.
+          ...(r.ruleType === 'SET_TIMES' && r.setTimes ? { setTimes: r.setTimes } : {}),
           intervalMinutes: Math.max(1, Math.min(525600, r.intervalMinutes)),
           loopWindowStartMinutes: Math.max(0, Math.min(1439, r.loopWindowStartMinutes)),
           loopWindowEndMinutes: Math.max(0, Math.min(1439, r.loopWindowEndMinutes)),
@@ -789,6 +800,8 @@ export async function pushMergedGoogleCloudSnapshot(
         iconKey: cleanIcon,
         colorArgb: r.colorArgb,
         ruleType: r.ruleType,
+        // Only SET_TIMES routines carry the key, so other routines still sync under older rules.
+        ...(r.ruleType === 'SET_TIMES' && r.setTimes ? { setTimes: r.setTimes } : {}),
         intervalMinutes: Math.max(1, Math.min(525600, r.intervalMinutes)),
         loopWindowStartMinutes: Math.max(0, Math.min(1439, r.loopWindowStartMinutes)),
         loopWindowEndMinutes: Math.max(0, Math.min(1439, r.loopWindowEndMinutes)),

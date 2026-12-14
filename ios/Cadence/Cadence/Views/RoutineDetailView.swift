@@ -81,6 +81,22 @@ struct RoutineDetailView: View {
                 }
             }
 
+            if routine.ruleType == .setTimes,
+               let schedule = routine.setTimesSchedule,
+               let status = store.setTimesStatus(for: routine) {
+                Section("At Set Times") {
+                    Text(SetTimesEngine.describe(schedule, use24Hour: store.settings.use24HourFormat))
+                        .foregroundStyle(.secondary)
+                    SetTimesPanel(
+                        schedule: schedule,
+                        status: status,
+                        nowMillis: store.nowMillis,
+                        use24Hour: store.settings.use24HourFormat,
+                        onResetTally: { store.resetSetTimesTally(routine.syncUuid) }
+                    )
+                }
+            }
+
             Section("Completion History (\(logsForRoutine.count))") {
                 if logsForRoutine.isEmpty {
                     Text("No completions recorded yet").foregroundStyle(.secondary)

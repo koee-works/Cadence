@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.example.CadenceApplication
+import com.example.data.local.entity.ScheduleRuleType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -22,6 +23,11 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     ACTION_FIRE_REMINDER -> {
+                        if (intent.getBooleanExtra(EXTRA_ADVANCE_ONLY, false)) {
+                            // An At Set Times slot's deadline: count it missed and move on.
+                            app.repository.refreshSetTimesDue(routineId, force = true)
+                            return@launch
+                        }
                         val settings = app.settingsDataStore.settingsFlow.first()
                         if (!settings.notificationsEnabled) return@launch
                         val routine = app.repository.getRoutineById(routineId) ?: return@launch
@@ -38,6 +44,9 @@ class ReminderReceiver : BroadcastReceiver() {
                             snoozeMinutes = settings.defaultSnoozeMinutes,
                             alertQuality = routine.alertQuality,
                         )
+                        if (routine.ruleType == ScheduleRuleType.SET_TIMES) {
+                            routine.nextDueAtMillis?.let { app.repository.scheduleSetTimesAdvance(routine, it) }
+                        }
                     }
                     ACTION_LOG_FROM_NOTIFICATION -> {
                         app.repository.logRoutine(routineId)
@@ -70,5 +79,6 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_LOG_FROM_NOTIFICATION = "com.example.ACTION_LOG_FROM_NOTIFICATION"
         const val ACTION_SNOOZE_FROM_NOTIFICATION = "com.example.ACTION_SNOOZE_FROM_NOTIFICATION"
         const val ACTION_DISMISS_ALARM = "com.example.ACTION_DISMISS_ALARM"
+        const val EXTRA_ADVANCE_ONLY = "com.example.EXTRA_ADVANCE_ONLY"
     }
 }

@@ -31,7 +31,11 @@ struct RoutinesAndTagsView: View {
                                     RoutineIconCircle(iconKey: routine.iconKey, colorArgb: routine.colorArgb, size: 38)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(routine.name).font(.headline)
-                                        Text("\(routine.ruleType.title) • \(TimeFormatters.formatDurationMinutes(routine.intervalMinutes))")
+                                        Text(
+                                            routine.ruleType == .setTimes
+                                                ? routine.setTimesSchedule.map { SetTimesEngine.describe($0, use24Hour: store.settings.use24HourFormat) } ?? routine.ruleType.title
+                                                : "\(routine.ruleType.title) • \(TimeFormatters.formatDurationMinutes(routine.intervalMinutes))"
+                                        )
                                             .font(.caption)
                                             .foregroundStyle(palette.onSurfaceVariant)
                                     }

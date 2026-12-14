@@ -82,6 +82,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.domain.engine.SetTimesEngine
+import com.example.domain.engine.setTimesSchedule
 import com.example.data.local.entity.AlertQuality
 import com.example.data.local.entity.EventLogEntity
 import com.example.data.local.entity.ScheduleRuleType
@@ -337,6 +339,20 @@ fun RoutineTimerCard(
                             ) {
                                 Text(
                                     text = "${item.todayCount}x",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        val missed = item.setTimesStatus?.missedCount ?: 0
+                        if (missed > 0) {
+                            Surface(
+                                shape = CircleShape,
+                                color = LocalCadenceColors.current.overdueContainer,
+                                contentColor = LocalCadenceColors.current.overdueContent,
+                            ) {
+                                Text(
+                                    text = "$missed missed",
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                 )
@@ -703,6 +719,7 @@ fun describeRuleSummary(item: RoutineItemUi, use24Hour: Boolean): String {
             }
         }
         ScheduleRuleType.MANUAL_ONLY -> "On-demand tracking"
+        ScheduleRuleType.SET_TIMES -> r.setTimesSchedule()?.let { SetTimesEngine.describe(it, use24Hour) } ?: "At set times"
     }
 }
 

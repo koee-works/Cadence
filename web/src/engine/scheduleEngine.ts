@@ -62,6 +62,8 @@ export function computeNextDueAfterLog(
       );
     case 'AFTER_DEPENDENCY':
     case 'MANUAL_ONLY':
+    // SET_TIMES needs the routine's logs: see refreshSetTimesDue in storage/localDb.ts.
+    case 'SET_TIMES':
       return null;
   }
 }
@@ -86,6 +88,8 @@ export function computeInitialNextDue(
       );
     case 'AFTER_DEPENDENCY':
     case 'MANUAL_ONLY':
+    // SET_TIMES needs the routine's logs: see refreshSetTimesDue in storage/localDb.ts.
+    case 'SET_TIMES':
       return null;
   }
 }

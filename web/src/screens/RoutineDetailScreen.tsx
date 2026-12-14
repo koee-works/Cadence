@@ -15,6 +15,8 @@ import { EditCompletedLogDialog } from '../components/EditCompletedLogDialog';
 import { QuickLogDialog } from '../components/QuickLogDialog';
 import { TagChipPill } from '../components/TagChipPill';
 import { UrgencyPill } from '../components/UrgencyPill';
+import { SetTimesPanel } from '../components/SetTimesPanel';
+import { describeSetTimes } from '../engine/setTimesSchedule';
 import { EventLog } from '../models/types';
 import { useCadenceStore } from '../store/useCadenceStore';
 import { argbToCssHex, argbWithAlpha } from '../utils/colorCodec';
@@ -197,7 +199,9 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
                   ? `Daily loop every ${formatDurationMinutes(routine.intervalMinutes)} (${formatMinuteOfDay(routine.loopWindowStartMinutes, uiState.settings.use24HourFormat)} – ${formatMinuteOfDay(routine.loopWindowEndMinutes, uiState.settings.use24HourFormat)})`
                   : routine.ruleType === 'AFTER_DEPENDENCY'
                     ? `${formatDurationMinutes(routine.dependencyDelayMinutes)} after prerequisite`
-                    : 'Manual log anytime'}
+                    : routine.ruleType === 'SET_TIMES' && routine.setTimes
+                      ? describeSetTimes(routine.setTimes, uiState.settings.use24HourFormat)
+                      : 'Manual log anytime'}
             </span>
           </div>
           <div className="row-between">
@@ -210,6 +214,16 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
             </span>
           </div>
         </div>
+
+        {routine.ruleType === 'SET_TIMES' && routine.setTimes && item.setTimesStatus && (
+          <SetTimesPanel
+            schedule={routine.setTimes}
+            status={item.setTimesStatus}
+            nowMillis={uiState.nowMillis}
+            use24Hour={uiState.settings.use24HourFormat}
+            onResetTally={() => actions.resetSetTimesTally(routine.id)}
+          />
+        )}
 
         {routine.notes.trim().length > 0 && (
           <div className="surface-low" style={{ padding: 12, fontSize: 13 }}>

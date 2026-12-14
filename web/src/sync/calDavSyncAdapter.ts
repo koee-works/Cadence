@@ -1,3 +1,4 @@
+import { SetTimesConfig, sanitizeSetTimes } from '../engine/setTimesSchedule';
 import { AlertQuality, Routine, ScheduleRuleType, SyncTombstone, Tag } from '../models/types';
 import { DavConnectionConfig } from './syncTypes';
 
@@ -13,6 +14,7 @@ export interface CalDavTodoItem {
   categories: string[];
   profileName: string | null;
   ruleType: ScheduleRuleType | null;
+  setTimes: SetTimesConfig | null;
   intervalMinutes: number | null;
   colorArgb: number | null;
   iconKey: string | null;
@@ -25,6 +27,7 @@ const VALID_RULES: ScheduleRuleType[] = [
   'DAILY_LOOP',
   'AFTER_DEPENDENCY',
   'MANUAL_ONLY',
+  'SET_TIMES',
 ];
 
 const VALID_ALERTS: AlertQuality[] = [
@@ -137,6 +140,9 @@ export function encodeVTodo(
   lines.push(`X-CADENCE-SYNC-UUID:${routine.syncUuid}`);
   lines.push(`X-CADENCE-PROFILE-NAME:${escapeText(profileName)}`);
   lines.push(`X-CADENCE-RULE:${routine.ruleType}`);
+  if (routine.ruleType === 'SET_TIMES' && routine.setTimes) {
+    lines.push(`X-CADENCE-SET-TIMES:${escapeText(JSON.stringify(routine.setTimes))}`);
+  }
   lines.push(`X-CADENCE-INTERVAL:${routine.intervalMinutes}`);
   lines.push(`X-CADENCE-ICON:${routine.iconKey}`);
   lines.push(`X-CADENCE-COLOR:${routine.colorArgb}`);
@@ -174,7 +180,20 @@ function buildTodoItem(props: Record<string, string>, href: string | null): CalD
     .filter(Boolean);
 
   const rawRule = props['X-CADENCE-RULE']?.trim() as ScheduleRuleType | undefined;
-  const ruleType = rawRule && VALID_RULES.includes(rawRule) ? rawRule : null;
+  let setTimes: SetTimesConfig | null = null;
+  try {
+    const raw = props['X-CADENCE-SET-TIMES'];
+    setTimes = raw ? sanitizeSetTimes(JSON.parse(unescapeText(raw))) : null;
+  } catch {
+    setTimes = null;
+  }
+  // A rule we can't run without its schedule falls back to On-Demand.
+  const ruleType =
+    rawRule === 'SET_TIMES' && !setTimes
+      ? 'MANUAL_ONLY'
+      : rawRule && VALID_RULES.includes(rawRule)
+        ? rawRule
+        : null;
 
   const rawAlert = props['X-CADENCE-ALERT']?.trim() as AlertQuality | undefined;
   const alertQuality = rawAlert && VALID_ALERTS.includes(rawAlert) ? rawAlert : null;
@@ -202,6 +221,7 @@ function buildTodoItem(props: Record<string, string>, href: string | null): CalD
       ? unescapeText(props['X-CADENCE-PROFILE-NAME']).trim() || null
       : null,
     ruleType,
+    setTimes,
     intervalMinutes,
     colorArgb,
     iconKey: props['X-CADENCE-ICON']?.trim() || null,

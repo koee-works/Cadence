@@ -12,6 +12,8 @@ import {
 import { CategorizedIconPicker } from '../components/CategorizedIconPicker';
 import { TagChipPill } from '../components/TagChipPill';
 import { TagEditorDialog } from '../components/TagEditorDialog';
+import { SetTimesEditor, setTimesProblem } from '../components/SetTimesEditor';
+import { SetTimesSchedule, defaultSetTimesSchedule } from '../engine/setTimesSchedule';
 import { AlertQuality, ScheduleRuleType } from '../models/types';
 import { useCadenceStore } from '../store/useCadenceStore';
 import { TAG_PALETTE } from '../utils/colorCodec';
@@ -28,6 +30,11 @@ const RULE_OPTIONS: Array<{ type: ScheduleRuleType; title: string; desc: string 
     type: 'AFTER_COMPLETION',
     title: 'From Logged Event',
     desc: 'Flexible timer starts from whenever you log now (e.g., +3h)',
+  },
+  {
+    type: 'SET_TIMES',
+    title: 'At Set Times',
+    desc: 'Due at chosen times on chosen days (e.g., 8 AM and 8 PM on weekdays)',
   },
   {
     type: 'DAILY_LOOP',
@@ -122,6 +129,12 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
     () => existing?.tags.map((t) => t.id) ?? [],
   );
   const [startTimerImmediately, setStartTimerImmediately] = useState(true);
+  const [setTimes, setSetTimes] = useState<SetTimesSchedule>(() => {
+    const stored = existing?.routine.setTimes;
+    if (!stored) return defaultSetTimesSchedule();
+    const { editedAtMillis: _e, tallyResetAtMillis: _t, ...schedule } = stored;
+    return schedule;
+  });
   const [showCreateTag, setShowCreateTag] = useState(false);
 
   const availablePrerequisites = useMemo(
@@ -131,7 +144,8 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
 
   const canSave =
     name.trim().length > 0 &&
-    (ruleType !== 'AFTER_DEPENDENCY' || dependsOnRoutineId != null);
+    (ruleType !== 'AFTER_DEPENDENCY' || dependsOnRoutineId != null) &&
+    (ruleType !== 'SET_TIMES' || setTimesProblem(setTimes) == null);
 
   const handleSave = () => {
     if (!canSave) return;
@@ -153,6 +167,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
       customReminderText,
       tagIds: selectedTagIds,
       startTimerImmediately,
+      setTimes: ruleType === 'SET_TIMES' ? setTimes : null,
     });
     if (onSaved) {
       onSaved(savedId);
@@ -316,6 +331,14 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {ruleType === 'SET_TIMES' && (
+          <SetTimesEditor
+            value={setTimes}
+            onChange={setSetTimes}
+            use24Hour={uiState.settings.use24HourFormat}
+          />
         )}
 
         {ruleType === 'DAILY_LOOP' && (

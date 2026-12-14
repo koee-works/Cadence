@@ -42,7 +42,8 @@ final class SyncSnapshotStore {
         ) : nil
 
         return CadenceSyncSnapshot(
-            schemaVersion: CadenceSyncSnapshot.currentSchemaVersion,
+            // Schema 1 apps can still read everything until a routine uses At Set Times.
+            schemaVersion: routines.contains { $0.ruleType == .setTimes } ? CadenceSyncSnapshot.currentSchemaVersion : 1,
             exportedAtMillis: TimeFormatters.nowMillis,
             deviceId: settings.getOrCreateDeviceId(),
             settings: portableSettings,
@@ -97,7 +98,8 @@ final class SyncSnapshotStore {
                     snoozedUntilMillis: r.snoozedUntilMillis,
                     tagSyncUuids: r.tagSyncUuids,
                     createdAtMillis: r.createdAtMillis,
-                    updatedAtMillis: r.updatedAtMillis
+                    updatedAtMillis: r.updatedAtMillis,
+                    setTimes: r.setTimesSchedule
                 )
             },
             eventLogs: logs.map { l in
@@ -313,6 +315,7 @@ final class SyncSnapshotStore {
                     local.iconKey = remoteR.iconKey
                     local.colorArgb = remoteR.colorArgb
                     local.ruleTypeRaw = remoteR.ruleType
+                    local.setTimesJson = remoteR.setTimes?.toJsonString()
                     local.intervalMinutes = max(1, remoteR.intervalMinutes)
                     local.loopWindowStartMinutes = min(max(0, remoteR.loopWindowStartMinutes), 1439)
                     local.loopWindowEndMinutes = min(max(0, remoteR.loopWindowEndMinutes), 1439)
@@ -356,6 +359,7 @@ final class SyncSnapshotStore {
                     createdAtMillis: remoteR.createdAtMillis,
                     updatedAtMillis: remoteR.updatedAtMillis
                 )
+                model.setTimesJson = remoteR.setTimes?.toJsonString()
                 modelContext.insert(model)
                 localRoutinesByUuid[remoteR.syncUuid] = model
                 if let tomb = tombstonesByUuid.removeValue(forKey: remoteR.syncUuid) {
@@ -536,6 +540,7 @@ final class SyncSnapshotStore {
                 createdAtMillis: r.createdAtMillis,
                 updatedAtMillis: r.updatedAtMillis
             )
+            model.setTimesJson = r.setTimes?.toJsonString()
             modelContext.insert(model)
             inserted += 1
         }

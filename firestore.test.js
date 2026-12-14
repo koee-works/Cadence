@@ -907,3 +907,56 @@ test("Invite keycards: owner-only, expiring, single-use, and retired when a memb
     })
   );
 });
+
+test("At Set Times: schedules are validated and required for the rule", async () => {
+  const aliceRoot = testEnv.authenticatedContext(ALICE_UID).firestore().collection("users").doc(ALICE_UID);
+  const created = pastDate(20000);
+  const schedule = {
+    timesMinutes: [480, 1200],
+    repeats: true,
+    pattern: "DAYS_OF_WEEK",
+    daysOfWeek: 31,
+    daysOfMonth: [1],
+    everyNDays: 2,
+    startDate: null,
+    dates: [],
+    graceMinutes: 60,
+    editedAtMillis: 1700000000000,
+    tallyResetAtMillis: null,
+  };
+  const doc = (id, extra) => ({ ...validRoutineDoc(ALICE_UID, id, "prof-1", created), ruleType: "SET_TIMES", ...extra });
+  const routines = aliceRoot.collection("routines");
+
+  await assertSucceeds(routines.doc("rout-set").set(doc("rout-set", { setTimes: schedule })));
+  // Editing the schedule and resetting the tally
+  await assertSucceeds(
+    routines.doc("rout-set").update({
+      setTimes: { ...schedule, timesMinutes: [540], tallyResetAtMillis: 1700000100000 },
+      updatedAtMillis: 1700000100000,
+      updatedAt: pastDate(1000),
+    })
+  );
+  // The rule needs a schedule
+  await assertFails(routines.doc("rout-none").set(doc("rout-none", {})));
+  // Bad schedules
+  const bad = [
+    { timesMinutes: [] },
+    { timesMinutes: Array.from({ length: 13 }, (_, i) => i * 60) },
+    { pattern: "HOURLY" },
+    { daysOfWeek: 128 },
+    { everyNDays: 1 },
+    { graceMinutes: 45 },
+    { startDate: "tomorrow" },
+    { extra: true },
+  ];
+  for (const [i, patch] of bad.entries()) {
+    await assertFails(routines.doc(`rout-bad-${i}`).set(doc(`rout-bad-${i}`, { setTimes: { ...schedule, ...patch } })));
+  }
+  // Other rules may carry a schedule left from before (it's ignored), but not a broken one
+  await assertSucceeds(
+    routines.doc("rout-old").set({ ...validRoutineDoc(ALICE_UID, "rout-old", "prof-1", created), setTimes: schedule })
+  );
+  await assertFails(
+    routines.doc("rout-old2").set({ ...validRoutineDoc(ALICE_UID, "rout-old2", "prof-1", created), setTimes: "daily" })
+  );
+});

@@ -1,11 +1,13 @@
 import type { FolderSyncState } from '../sync/folderSyncEngine';
+import type { SetTimesConfig, SetTimesStatus } from '../engine/setTimesSchedule';
 export type ThemePreference = 'SYSTEM' | 'LIGHT' | 'DARK';
 
 export type ScheduleRuleType =
   | 'AFTER_COMPLETION'
   | 'DAILY_LOOP'
   | 'AFTER_DEPENDENCY'
-  | 'MANUAL_ONLY';
+  | 'MANUAL_ONLY'
+  | 'SET_TIMES';
 
 export type AlertQuality =
   | 'SILENT_NOTIFICATION'
@@ -88,6 +90,8 @@ export interface Routine {
   createdAtMillis: number;
   syncUuid: string;
   updatedAtMillis: number;
+  /** The schedule for SET_TIMES routines (docs/scheduled-times.md). */
+  setTimes?: SetTimesConfig | null;
 }
 
 export interface RoutineTagCrossRef {
@@ -166,6 +170,8 @@ export interface RoutineItemUi {
   effectiveDueMillis: number | null;
   todayCount: number;
   isActiveTimer: boolean;
+  /** Slots, missed tally and the current slot, for At Set Times routines. */
+  setTimesStatus: SetTimesStatus | null;
 }
 
 export interface ProfileSummaryUi {

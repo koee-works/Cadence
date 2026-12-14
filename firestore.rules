@@ -58,6 +58,27 @@ service cloud.firestore {
              isValidServerTimestamps(data);
     }
 
+    // An At Set Times schedule (docs/scheduled-times.md).
+    function isValidSetTimes(s) {
+      return s is map &&
+             s.keys().hasAll(['timesMinutes', 'repeats', 'pattern', 'daysOfWeek', 'daysOfMonth',
+                              'everyNDays', 'dates', 'graceMinutes', 'editedAtMillis']) &&
+             s.keys().hasOnly(['timesMinutes', 'repeats', 'pattern', 'daysOfWeek', 'daysOfMonth',
+                               'everyNDays', 'startDate', 'dates', 'graceMinutes', 'editedAtMillis',
+                               'tallyResetAtMillis']) &&
+             s.timesMinutes is list && s.timesMinutes.size() >= 1 && s.timesMinutes.size() <= 12 &&
+             s.repeats is bool &&
+             s.pattern in ['DAILY', 'DAYS_OF_WEEK', 'DAYS_OF_MONTH', 'EVERY_N_DAYS'] &&
+             s.daysOfWeek is int && s.daysOfWeek >= 0 && s.daysOfWeek <= 127 &&
+             s.daysOfMonth is list && s.daysOfMonth.size() <= 32 &&
+             s.everyNDays is int && s.everyNDays >= 2 && s.everyNDays <= 365 &&
+             (!('startDate' in s) || s.startDate == null || (s.startDate is string && s.startDate.size() == 10)) &&
+             s.dates is list && s.dates.size() <= 31 &&
+             s.graceMinutes in [0, 15, 30, 60, 120, 240] &&
+             s.editedAtMillis is int && s.editedAtMillis >= 0 &&
+             (!('tallyResetAtMillis' in s) || s.tallyResetAtMillis == null || s.tallyResetAtMillis is int);
+    }
+
     function isValidRoutine(data, userId, docId) {
       return data.userId == userId &&
              data.syncUuid == docId &&
@@ -67,7 +88,9 @@ service cloud.firestore {
              data.notes is string && data.notes.size() <= 2000 &&
              data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
              data.colorArgb is int &&
-             data.ruleType in ['AFTER_COMPLETION', 'DAILY_LOOP', 'AFTER_DEPENDENCY', 'MANUAL_ONLY'] &&
+             data.ruleType in ['AFTER_COMPLETION', 'DAILY_LOOP', 'AFTER_DEPENDENCY', 'MANUAL_ONLY', 'SET_TIMES'] &&
+             (data.ruleType != 'SET_TIMES' || 'setTimes' in data) &&
+             (!('setTimes' in data) || isValidSetTimes(data.setTimes)) &&
              data.intervalMinutes is int && data.intervalMinutes >= 1 && data.intervalMinutes <= 525600 &&
              data.loopWindowStartMinutes is int && data.loopWindowStartMinutes >= 0 && data.loopWindowStartMinutes <= 1439 &&
              data.loopWindowEndMinutes is int && data.loopWindowEndMinutes >= 0 && data.loopWindowEndMinutes <= 1439 &&
@@ -189,7 +212,7 @@ service cloud.firestore {
                          'loopWindowEndMinutes', 'dependsOnSyncUuid', 'dependencyDelayMinutes',
                          'reminderEnabled', 'alertQuality', 'reminderOffsetMinutes',
                          'customReminderText', 'active', 'nextDueAtMillis', 'lastLoggedAtMillis',
-                         'snoozedUntilMillis', 'tagSyncUuids', 'createdAtMillis', 'updatedAtMillis',
+                         'snoozedUntilMillis', 'tagSyncUuids', 'createdAtMillis', 'updatedAtMillis', 'setTimes',
                          'createdAt', 'updatedAt'
                        ]) &&
                        isValidRoutine(incoming(), userId, routineSyncId);
@@ -205,7 +228,7 @@ service cloud.firestore {
                          'intervalMinutes', 'loopWindowStartMinutes', 'loopWindowEndMinutes',
                          'dependsOnSyncUuid', 'dependencyDelayMinutes', 'reminderEnabled',
                          'alertQuality', 'reminderOffsetMinutes', 'customReminderText', 'active',
-                         'nextDueAtMillis', 'lastLoggedAtMillis', 'snoozedUntilMillis',
+                         'nextDueAtMillis', 'lastLoggedAtMillis', 'snoozedUntilMillis', 'setTimes',
                          'tagSyncUuids', 'updatedAtMillis', 'updatedAt'
                        ]);
       allow delete: if isOwner(userId) && isValidId(routineSyncId);
@@ -349,7 +372,9 @@ service cloud.firestore {
              data.notes is string && data.notes.size() <= 2000 &&
              data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
              data.colorArgb is int &&
-             data.ruleType in ['AFTER_COMPLETION', 'DAILY_LOOP', 'AFTER_DEPENDENCY', 'MANUAL_ONLY'] &&
+             data.ruleType in ['AFTER_COMPLETION', 'DAILY_LOOP', 'AFTER_DEPENDENCY', 'MANUAL_ONLY', 'SET_TIMES'] &&
+             (data.ruleType != 'SET_TIMES' || 'setTimes' in data) &&
+             (!('setTimes' in data) || isValidSetTimes(data.setTimes)) &&
              data.intervalMinutes is int && data.intervalMinutes >= 1 && data.intervalMinutes <= 525600 &&
              data.loopWindowStartMinutes is int && data.loopWindowStartMinutes >= 0 && data.loopWindowStartMinutes <= 1439 &&
              data.loopWindowEndMinutes is int && data.loopWindowEndMinutes >= 0 && data.loopWindowEndMinutes <= 1439 &&
@@ -605,7 +630,7 @@ service cloud.firestore {
                            'loopWindowStartMinutes', 'loopWindowEndMinutes', 'dependsOnSyncUuid',
                            'dependencyDelayMinutes', 'reminderEnabled', 'alertQuality', 'reminderOffsetMinutes',
                            'customReminderText', 'active', 'nextDueAtMillis', 'lastLoggedAtMillis',
-                           'snoozedUntilMillis', 'tagSyncUuids', 'createdAtMillis', 'updatedAtMillis',
+                           'snoozedUntilMillis', 'tagSyncUuids', 'createdAtMillis', 'updatedAtMillis', 'setTimes',
                            'createdAt', 'updatedAt'
                          ]) &&
                          isValidSharedRoutine(incoming(), profileSyncId, routineSyncId);
@@ -621,7 +646,8 @@ service cloud.firestore {
                            'ruleType', 'intervalMinutes', 'loopWindowStartMinutes', 'loopWindowEndMinutes',
                            'dependsOnSyncUuid', 'dependencyDelayMinutes', 'reminderEnabled', 'alertQuality',
                            'reminderOffsetMinutes', 'customReminderText', 'active', 'nextDueAtMillis',
-                           'lastLoggedAtMillis', 'snoozedUntilMillis', 'tagSyncUuids', 'updatedAtMillis', 'updatedAt'
+                           'lastLoggedAtMillis', 'snoozedUntilMillis', 'tagSyncUuids', 'updatedAtMillis', 'updatedAt',
+                           'setTimes'
                          ]);
         allow delete: if isSharedProfileMember(profileSyncId) && isValidId(routineSyncId);
       }

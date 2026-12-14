@@ -108,8 +108,13 @@ enum BackupJsonCodec {
                   let profileSyncUuid = nullableString(o["profileSyncUuid"]),
                   let name = nullableString(o["name"]) else { return nil }
             let tagSyncUuids = (o["tagSyncUuids"] as? [Any] ?? []).compactMap { nullableString($0) }
-            let ruleType = ScheduleRuleType(rawValue: o["ruleType"] as? String ?? "")?.rawValue
+            let setTimes = SetTimesSchedule.sanitize(o["setTimes"])
+            var ruleType = ScheduleRuleType(rawValue: o["ruleType"] as? String ?? "")?.rawValue
                 ?? ScheduleRuleType.afterCompletion.rawValue
+            // A rule we can't run without its schedule falls back to On-Demand.
+            if ruleType == ScheduleRuleType.setTimes.rawValue && setTimes == nil {
+                ruleType = ScheduleRuleType.manualOnly.rawValue
+            }
             let alertQuality = AlertQuality(rawValue: o["alertQuality"] as? String ?? "")?.rawValue
                 ?? AlertQuality.standardNotification.rawValue
 
@@ -136,7 +141,8 @@ enum BackupJsonCodec {
                 snoozedUntilMillis: int64Value(o["snoozedUntilMillis"]),
                 tagSyncUuids: tagSyncUuids,
                 createdAtMillis: int64Value(o["createdAtMillis"]) ?? 0,
-                updatedAtMillis: int64Value(o["updatedAtMillis"]) ?? 0
+                updatedAtMillis: int64Value(o["updatedAtMillis"]) ?? 0,
+                setTimes: setTimes
             )
         }
 

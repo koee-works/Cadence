@@ -81,6 +81,10 @@ object TimeFormatters {
         return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
     }
 
+    /** "Dec 14, 11:00 AM". */
+    fun formatDateTimeShort(millis: Long, use24Hour: Boolean): String =
+        "${SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(millis))}, ${formatClockTime(millis, use24Hour)}"
+
     fun formatMinuteOfDay(minuteOfDay: Int, use24Hour: Boolean): String {
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, (minuteOfDay / 60).coerceIn(0, 23))

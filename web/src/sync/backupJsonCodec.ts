@@ -1,3 +1,4 @@
+import { sanitizeSetTimes } from '../engine/setTimesSchedule';
 import {
   AlertQuality,
   ScheduleRuleType,
@@ -6,7 +7,6 @@ import {
 import { DEFAULT_SAGE_COLOR_ARGB } from '../utils/colorCodec';
 import {
   BackupPreview,
-  CURRENT_BACKUP_SCHEMA_VERSION,
   CadenceSyncSnapshot,
   PortableSettingsPayload,
   SyncEventLogRecord,
@@ -21,6 +21,7 @@ const VALID_RULES: ScheduleRuleType[] = [
   'DAILY_LOOP',
   'AFTER_DEPENDENCY',
   'MANUAL_ONLY',
+  'SET_TIMES',
 ];
 
 const VALID_ALERTS: AlertQuality[] = [
@@ -111,6 +112,7 @@ export function encodeBackupJson(snapshot: CadenceSyncSnapshot, pretty = true): 
       iconKey: r.iconKey,
       colorArgb: r.colorArgb,
       ruleType: r.ruleType,
+      setTimes: r.setTimes ?? null,
       intervalMinutes: r.intervalMinutes,
       loopWindowStartMinutes: r.loopWindowStartMinutes,
       loopWindowEndMinutes: r.loopWindowEndMinutes,
@@ -169,7 +171,7 @@ export function decodeBackupJson(rawJson: string): CadenceSyncSnapshot {
     throw new Error('File does not appear to be a valid Cadence backup.');
   }
   const schemaVersion = optNumber(parsed, 'schemaVersion', 0);
-  if (schemaVersion < CURRENT_BACKUP_SCHEMA_VERSION) {
+  if (schemaVersion < 1) {
     throw new Error('Unsupported or missing Cadence backup schemaVersion.');
   }
   if (!('profiles' in parsed) && !('routines' in parsed)) {
@@ -277,6 +279,7 @@ export function decodeBackupJson(rawJson: string): CadenceSyncSnapshot {
           .map((t) => t.trim())
           .filter(Boolean)
       : [];
+    const setTimes = sanitizeSetTimes(o.setTimes);
     routines.push({
       syncUuid,
       profileSyncUuid,
@@ -284,7 +287,8 @@ export function decodeBackupJson(rawJson: string): CadenceSyncSnapshot {
       notes: typeof o.notes === 'string' ? o.notes : '',
       iconKey: typeof o.iconKey === 'string' && o.iconKey.trim() ? o.iconKey : 'schedule',
       colorArgb: optNumber(o, 'colorArgb', DEFAULT_SAGE_COLOR_ARGB),
-      ruleType,
+      ruleType: ruleType === 'SET_TIMES' && !setTimes ? 'MANUAL_ONLY' : ruleType,
+      setTimes,
       intervalMinutes: Math.max(1, optNumber(o, 'intervalMinutes', 180)),
       loopWindowStartMinutes: Math.max(0, Math.min(1439, optNumber(o, 'loopWindowStartMinutes', 7 * 60))),
       loopWindowEndMinutes: Math.max(0, Math.min(1439, optNumber(o, 'loopWindowEndMinutes', 21 * 60))),

@@ -1,3 +1,4 @@
+import type { SetTimesConfig } from '../engine/setTimesSchedule';
 import {
   AlertQuality,
   ScheduleRuleType,
@@ -5,7 +6,9 @@ import {
   SyncProvider,
 } from '../models/types';
 
-export const CURRENT_BACKUP_SCHEMA_VERSION = 1;
+// 2: routines can use the SET_TIMES rule and carry a `setTimes` schedule. Exports say 2 only
+// when a routine uses it; older apps skip those files instead of dropping the schedule.
+export const CURRENT_BACKUP_SCHEMA_VERSION = 2;
 
 export interface DavConnectionConfig {
   serverUrl: string;
@@ -80,6 +83,8 @@ export interface SyncRoutineRecord {
   tagSyncUuids: string[];
   createdAtMillis: number;
   updatedAtMillis: number;
+  /** The schedule for SET_TIMES routines. */
+  setTimes?: SetTimesConfig | null;
 }
 
 export interface SyncEventLogRecord {
