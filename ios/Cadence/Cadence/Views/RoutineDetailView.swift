@@ -101,6 +101,7 @@ struct RoutineDetailView: View {
                 Section {
                     ScheduleSuggestionRow(
                         suggestion: suggestion,
+                        parentName: routine.dependsOnSyncUuid.flatMap { store.routinesByUuid[$0]?.name },
                         use24Hour: store.settings.use24HourFormat,
                         onApply: { store.applySuggestion(suggestion, to: routine.syncUuid) },
                         onDismiss: {

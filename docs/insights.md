@@ -41,16 +41,27 @@ Suggestions are explained, never applied silently: "You've logged this around **
 
 | Rule | What's suggested | From |
 | --- | --- | --- |
-| At Set Times | Move a time to when it's actually done; split weekday and weekend times when they differ by 45+ min | Median log time per slot, and its spread |
-| From Logged Event | A new interval | Median gap between logs |
-| Loop in Day | A new window start and end | Typical first and last log of the day |
+| At Set Times | Move a time to when it's actually done | Median log time per slot, and its spread |
+| From Logged Event | A new interval | Median gap between logs (gaps over 2.5 intervals, like nights, left out) |
+| Loop in Day | A new start time, and a new interval | Typical first log of the day; median gap within a day |
+| Dependent Chain | A new delay | Median time from each prerequisite log to the first log after it |
+| On-Demand | Nothing: there's no schedule | |
+
+Splitting At Set Times into weekday and weekend times waits for schedules that can hold both.
+Loop in Day's end time isn't suggested: the last log of the day depends on the interval as much
+as on the end.
 
 When a suggestion appears:
-- **Enough data:** at least 10 matched logs over at least 14 days.
-- **A real difference:** median at least 15 minutes from the current setting, rounded to 5 minutes.
-- **Consistency:** the middle 50% of logs fall within 45 minutes, so scattered logs don't trigger it.
-- **Not nagging:** "Not now" hides that suggestion for 30 days, and a routine edited in the last
-  14 days gets none.
+- **Enough data:** at least 10 samples (logs, gaps, days or chains) over at least 14 days, in the
+  last 60 days.
+- **A real difference:** median at least 15 minutes from the current setting (and at least 10%
+  of an interval), rounded to 5 minutes (15 for intervals of 2 hours or more).
+- **Consistency:** the middle 50% of samples fall within 45 minutes (or half the typical interval,
+  if longer), so scattered logs don't trigger it.
+- **Not nagging:** "Not now" hides that suggestion for 30 days on that device. A routine whose
+  schedule was changed in the last 14 days gets none: At Set Times knows when on every device;
+  other rules know only on the device that made the change. Applying a suggestion doesn't start
+  this wait, so a routine's other suggestions stay.
 
 These are plain statistics (medians and percentiles), so every suggestion can show its
 evidence. Learned models can come later if the simple version proves too blunt.
@@ -68,7 +79,7 @@ evidence. Learned models can come later if the simple version proves too blunt.
 
 1. At Set Times rule (docs/scheduled-times.md).
 2. Analytics module and the routine detail Stats section.
-3. Smart suggestions on the routine detail, starting with At Set Times.
+3. Smart suggestions on the routine detail: At Set Times first, then every rule with a schedule.
 
 ## Decisions
 

@@ -198,30 +198,59 @@ private struct HeatCell: Identifiable {
     var id: Int { day * 24 + hour }
 }
 
+/// The new value, formatted: a time of day or a duration.
+func suggestionTarget(_ s: TimeSuggestion, use24Hour: Bool) -> String {
+    switch s.kind {
+    case .setTime, .loopStart: return TimeFormatters.formatMinuteOfDay(s.toMinutes, use24Hour: use24Hour)
+    case .interval, .delay: return TimeFormatters.formatDurationMinutes(s.toMinutes)
+    }
+}
+
 /// A smart schedule suggestion with its evidence, Apply and Not now.
 struct ScheduleSuggestionRow: View {
     let suggestion: TimeSuggestion
+    let parentName: String?
     let use24Hour: Bool
     let onApply: () -> Void
     let onDismiss: () -> Void
 
+    private var text: (message: String, button: String, note: String) {
+        let s = suggestion
+        let to = suggestionTarget(s, use24Hour: use24Hour)
+        func time(_ m: Int) -> String { TimeFormatters.formatMinuteOfDay(m, use24Hour: use24Hour) }
+        func dur(_ m: Int) -> String { m == 0 ? "no delay" : TimeFormatters.formatDurationMinutes(m) }
+        let samples = s.kind == .loopStart ? "days" : s.kind == .interval ? "gaps between logs" : "logs"
+        let base = "Based on \(s.matched) \(samples) over \(s.spanDays) days."
+        switch s.kind {
+        case .setTime:
+            return ("You've logged this around **\(to)** on \(s.around) of the last \(s.matched) times. Move the \(time(s.fromMinutes)) time to \(to)?",
+                    "Move to \(to)", "\(base) The missed tally starts again from the change.")
+        case .interval:
+            return ("Your logs are typically **\(to) apart** (\(s.around) of the last \(s.matched)). Change the interval from \(dur(s.fromMinutes)) to \(to)?",
+                    "Set to \(to)", base)
+        case .loopStart:
+            return ("Your first log of the day is usually around **\(to)** (\(s.around) of the last \(s.matched) days). Start the loop at \(to) instead of \(time(s.fromMinutes))?",
+                    "Start at \(to)", base)
+        case .delay:
+            return ("You've usually logged this **\(to) after \(parentName ?? "its prerequisite")** (\(s.around) of the last \(s.matched)). Change the delay from \(dur(s.fromMinutes)) to \(to)?",
+                    "Set to \(to)", base)
+        }
+    }
+
     var body: some View {
-        let to = TimeFormatters.formatMinuteOfDay(suggestion.toMinutes, use24Hour: use24Hour)
-        let from = TimeFormatters.formatMinuteOfDay(suggestion.fromMinutes, use24Hour: use24Hour)
+        let t = text
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "sparkles").foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("You've logged this around **\(to)** on \(suggestion.around) of the last \(suggestion.matched) times. Move the \(from) time to \(to)?")
-                    Text("Based on \(suggestion.matched) logs over \(suggestion.spanDays) days. The missed tally starts again from the change.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(.init(t.message))
+                    Text(t.note).font(.caption).foregroundStyle(.secondary)
                 }
             }
             HStack {
                 Spacer()
                 Button("Not Now", action: onDismiss).buttonStyle(.borderless)
-                Button("Move to \(to)", action: onApply).buttonStyle(.borderedProminent)
+                Button(t.button, action: onApply).buttonStyle(.borderedProminent)
             }
         }
         .padding(.vertical, 4)

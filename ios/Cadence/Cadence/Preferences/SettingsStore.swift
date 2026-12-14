@@ -80,6 +80,7 @@ final class SettingsStore {
         static let showSecondsInTimers = "cadence_show_seconds"
         static let animationStyle = "cadence_animation_style"
         static let dismissedSuggestions = "cadence_dismissed_suggestions"
+        static let scheduleEditedAt = "cadence_schedule_edited_at"
         static let hasCompletedOnboarding = "cadence_has_completed_onboarding"
         static let activeProfileSyncUuid = "cadence_active_profile_uuid"
         static let syncProvider = "cadence_sync_provider"
@@ -130,6 +131,19 @@ final class SettingsStore {
     /// Schedule suggestions hidden with "Not now": key → when that ends. This device only.
     var dismissedSuggestions: [String: Int64] {
         didSet { defaults.set(dismissedSuggestions.mapValues { NSNumber(value: $0) }, forKey: Keys.dismissedSuggestions) }
+    }
+
+    /// When this device last changed each routine's schedule (by sync UUID), for the suggestion cooldown.
+    var scheduleEditedAt: [String: Int64] {
+        didSet { defaults.set(scheduleEditedAt.mapValues { NSNumber(value: $0) }, forKey: Keys.scheduleEditedAt) }
+    }
+
+    /// Notes that this device changed a routine's schedule. Drops entries past the cooldown.
+    func noteScheduleEdited(_ routineSyncUuid: String, nowMillis: Int64 = TimeFormatters.nowMillis) {
+        let cutoff = nowMillis - Int64(ScheduleSuggestions.editCooldownDays) * 86_400_000
+        var kept = scheduleEditedAt.filter { $0.value > cutoff }
+        kept[routineSyncUuid] = nowMillis
+        scheduleEditedAt = kept
     }
 
     /// "Not now" on a schedule suggestion. Drops expired entries.
@@ -214,6 +228,8 @@ final class SettingsStore {
         self.showSecondsInTimers = defaults.object(forKey: Keys.showSecondsInTimers) as? Bool ?? true
         self.animationStyle = AnimationStyle(rawValue: defaults.string(forKey: Keys.animationStyle) ?? "") ?? .auto
         self.dismissedSuggestions = (defaults.dictionary(forKey: Keys.dismissedSuggestions) ?? [:])
+            .compactMapValues { ($0 as? NSNumber)?.int64Value }
+        self.scheduleEditedAt = (defaults.dictionary(forKey: Keys.scheduleEditedAt) ?? [:])
             .compactMapValues { ($0 as? NSNumber)?.int64Value }
         self.hasCompletedOnboarding = defaults.object(forKey: Keys.hasCompletedOnboarding) as? Bool ?? false
         self.activeProfileSyncUuid = defaults.string(forKey: Keys.activeProfileSyncUuid) ?? ""
