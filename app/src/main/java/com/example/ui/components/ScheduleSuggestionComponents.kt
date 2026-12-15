@@ -23,20 +23,65 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.example.domain.engine.SuggestionKind
 import com.example.domain.engine.TimeSuggestion
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.util.TimeFormatters
+
+/** The new value, formatted: a time of day or a duration. */
+fun suggestionTarget(s: TimeSuggestion, use24Hour: Boolean): String =
+    if (s.kind == SuggestionKind.SET_TIME || s.kind == SuggestionKind.LOOP_START) {
+        TimeFormatters.formatMinuteOfDay(s.toMinutes, use24Hour)
+    } else {
+        TimeFormatters.formatDurationMinutes(s.toMinutes)
+    }
+
+private data class SuggestionText(val lead: String, val value: String, val rest: String, val button: String, val note: String)
+
+private fun suggestionText(s: TimeSuggestion, use24Hour: Boolean, parentName: String?): SuggestionText {
+    val to = suggestionTarget(s, use24Hour)
+    fun time(m: Int) = TimeFormatters.formatMinuteOfDay(m, use24Hour)
+    fun dur(m: Int) = if (m == 0) "no delay" else TimeFormatters.formatDurationMinutes(m)
+    val samples = when (s.kind) {
+        SuggestionKind.LOOP_START -> "days"
+        SuggestionKind.INTERVAL -> "gaps between logs"
+        else -> "logs"
+    }
+    val base = "Based on ${s.matched} $samples over ${s.spanDays} days."
+    return when (s.kind) {
+        SuggestionKind.SET_TIME -> SuggestionText(
+            "You've logged this around ", to,
+            " on ${s.around} of the last ${s.matched} times. Move the ${time(s.fromMinutes)} time to $to?",
+            "Move to $to", "$base The missed tally starts again from the change.",
+        )
+        SuggestionKind.INTERVAL -> SuggestionText(
+            "Your logs are typically ", "$to apart",
+            " (${s.around} of the last ${s.matched}). Change the interval from ${dur(s.fromMinutes)} to $to?",
+            "Set to $to", base,
+        )
+        SuggestionKind.LOOP_START -> SuggestionText(
+            "Your first log of the day is usually around ", to,
+            " (${s.around} of the last ${s.matched} days). Start the loop at $to instead of ${time(s.fromMinutes)}?",
+            "Start at $to", base,
+        )
+        SuggestionKind.DELAY -> SuggestionText(
+            "You've usually logged this ", "$to after ${parentName ?: "its prerequisite"}",
+            " (${s.around} of the last ${s.matched}). Change the delay from ${dur(s.fromMinutes)} to $to?",
+            "Set to $to", base,
+        )
+    }
+}
 
 /** A smart schedule suggestion with its evidence, Apply and Not now. */
 @Composable
 fun ScheduleSuggestionCard(
     suggestion: TimeSuggestion,
+    parentName: String?,
     use24Hour: Boolean,
     onApply: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val to = TimeFormatters.formatMinuteOfDay(suggestion.toMinutes, use24Hour)
-    val from = TimeFormatters.formatMinuteOfDay(suggestion.fromMinutes, use24Hour)
+    val t = suggestionText(suggestion, use24Hour, parentName)
     Surface(
         shape = MaterialTheme.shapes.large,
         color = LocalCadenceColors.current.cardSurface,
@@ -54,17 +99,13 @@ fun ScheduleSuggestionCard(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         buildAnnotatedString {
-                            append("You've logged this around ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(to) }
-                            append(" on ${suggestion.around} of the last ${suggestion.matched} times. Move the $from time to $to?")
+                            append(t.lead)
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(t.value) }
+                            append(t.rest)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    Text(
-                        "Based on ${suggestion.matched} logs over ${suggestion.spanDays} days. The missed tally starts again from the change.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(t.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(
@@ -73,7 +114,7 @@ fun ScheduleSuggestionCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onDismiss) { Text("Not Now") }
-                Button(onClick = onApply) { Text("Move to $to") }
+                Button(onClick = onApply) { Text(t.button) }
             }
         }
     }

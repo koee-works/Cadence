@@ -108,6 +108,28 @@ fun RoutineDetailScreen(
     val parentLogs = remember(uiState.allLogs, parentId) {
         if (parentId == null) emptyList() else uiState.allLogs.filter { it.routineId == parentId }
     }
+    val parentName = uiState.routines.firstOrNull { it.routine.id == parentId }?.routine?.name
+
+    // Suggestions show to the profile's owner only (docs/insights.md). Worked out once a minute.
+    val minute = uiState.nowMillis / 60_000L
+    val profile = uiState.activeProfile
+    val isShared = (profile?.memberUidsList()?.size ?: 0) > 1
+    val isOwner = !isShared || (profile?.ownerUid != null && profile.ownerUid == uiState.currentUserUid)
+    val suggestionRoutine = item?.routine
+    val suggestions = remember(suggestionRoutine, routineLogs, parentLogs, uiState.settings.dismissedSuggestions, uiState.settings.scheduleEditedAt, isOwner, minute) {
+        if (!isOwner || suggestionRoutine == null || !suggestionRoutine.isActive) {
+            emptyList()
+        } else {
+            ScheduleSuggestions.suggestForRoutine(
+                routine = suggestionRoutine,
+                logMillis = routineLogs.map { it.loggedAtMillis },
+                nowMillis = minute * 60_000L,
+                parentLogMillis = parentLogs.map { it.loggedAtMillis },
+                dismissed = uiState.settings.dismissedSuggestions,
+                scheduleEditedAtMillis = uiState.settings.scheduleEditedAt[suggestionRoutine.syncUuid],
+            )
+        }
+    }
     var showNoteDialog by remember { mutableStateOf(false) }
     var editingLog by remember { mutableStateOf<EventLogEntity?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -288,27 +310,10 @@ fun RoutineDetailScreen(
                         }
                     }
 
-                    // Suggestions show to the profile's owner only (docs/insights.md).
-                    val profile = uiState.activeProfile
-                    val isShared = (profile?.memberUidsList()?.size ?: 0) > 1
-                    val isOwner = !isShared || (profile?.ownerUid != null && profile.ownerUid == uiState.currentUserUid)
-                    val suggestions = if (isOwner) {
-                        routine.setTimesSchedule()?.let { schedule ->
-                            ScheduleSuggestions.suggestSetTimes(
-                                routineKey = routine.syncUuid,
-                                schedule = schedule,
-                                createdAtMillis = routine.createdAtMillis,
-                                logMillis = routineLogs.map { it.loggedAtMillis },
-                                nowMillis = uiState.nowMillis / 60_000L * 60_000L,
-                                dismissed = uiState.settings.dismissedSuggestions,
-                            )
-                        }.orEmpty()
-                    } else {
-                        emptyList()
-                    }
                     items(suggestions, key = { it.key }) { suggestion ->
                         ScheduleSuggestionCard(
                             suggestion = suggestion,
+                            parentName = parentName,
                             use24Hour = uiState.settings.use24HourFormat,
                             onApply = { onApplySuggestion(routine.id, suggestion) },
                             onDismiss = { onDismissSuggestion(suggestion.key) },

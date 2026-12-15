@@ -1,5 +1,11 @@
 import { SetTimesSchedule, evaluateRoutineSetTimes } from '../engine/setTimesSchedule';
-import { DISMISS_DAYS, TimeSuggestion, applyTimeSuggestion } from '../engine/scheduleSuggestions';
+import {
+  DISMISS_DAYS,
+  EDIT_COOLDOWN_DAYS,
+  TimeSuggestion,
+  applyTimeSuggestion,
+  suggestionChanges,
+} from '../engine/scheduleSuggestions';
 import {
   computeDependencyTriggeredDue,
   computeInitialNextDue,
@@ -21,6 +27,7 @@ import {
   Routine,
   ScheduleRuleType,
   Tag,
+  UserSettings,
   defaultUserSettings,
   generateUuid,
 } from '../models/types';
@@ -497,27 +504,41 @@ export function refreshSetTimesDue(state: CadenceDatabaseState, nowMillis = Date
 }
 
 /** Applies a schedule suggestion: moves one time. Counts as a schedule change. */
-export function applySetTimesSuggestion(
+export function applySuggestion(
   state: CadenceDatabaseState,
   routineId: number,
   suggestion: TimeSuggestion,
   nowMillis = Date.now(),
 ): CadenceDatabaseState {
-  return refreshSetTimesDue(
-    {
-      ...state,
-      routines: state.routines.map((r) =>
-        r.id === routineId && r.setTimes
-          ? {
-              ...r,
-              setTimes: { ...applyTimeSuggestion(r.setTimes, suggestion), editedAtMillis: nowMillis },
-              updatedAtMillis: nowMillis,
-            }
-          : r,
-      ),
-    },
-    nowMillis,
-  );
+  const routines = state.routines.map((r) => {
+    if (r.id !== routineId) return r;
+    if (suggestion.kind === 'SET_TIME') {
+      return r.setTimes
+        ? { ...r, setTimes: { ...applyTimeSuggestion(r.setTimes, suggestion), editedAtMillis: nowMillis }, updatedAtMillis: nowMillis }
+        : r;
+    }
+    const changed = { ...r, ...suggestionChanges(suggestion), updatedAtMillis: nowMillis };
+    // Move the current due time with the change.
+    let nextDue = r.nextDueAtMillis;
+    if (r.isActive && r.snoozedUntilMillis == null) {
+      if (suggestion.kind === 'DELAY') {
+        nextDue = nextDue == null ? null : nextDue + (changed.dependencyDelayMinutes - r.dependencyDelayMinutes) * 60_000;
+      } else if (r.lastLoggedAtMillis != null) {
+        nextDue = computeNextDueAfterLog(changed, r.lastLoggedAtMillis);
+      }
+    }
+    return { ...changed, nextDueAtMillis: nextDue };
+  });
+  // No edit cooldown here: the applied value now matches the logs, so it won't be suggested
+  // again, and the routine's other suggestions stay.
+  return refreshSetTimesDue({ ...state, routines }, nowMillis);
+}
+
+/** Notes when this device changed a routine's schedule, for the suggestion cooldown. */
+function withScheduleEdited(settings: UserSettings, syncUuid: string, nowMillis: number): UserSettings {
+  const cutoff = nowMillis - EDIT_COOLDOWN_DAYS * 86_400_000;
+  const kept = Object.fromEntries(Object.entries(settings.scheduleEditedAt ?? {}).filter(([, t]) => (t as number) > cutoff));
+  return { ...settings, scheduleEditedAt: { ...kept, [syncUuid]: nowMillis } };
 }
 
 /** "Not now": hides a suggestion on this device for DISMISS_DAYS. */
@@ -669,11 +690,25 @@ export function applySaveRoutine(
       routines,
       crossRefs: nextCrossRefs,
       settings: {
-        ...state.settings,
+        ...(existing && !scheduleFieldsChanged(existing, finalEntity)
+          ? state.settings
+          : withScheduleEdited(state.settings, finalEntity.syncUuid, nowMillis)),
         activeProfileId: targetProfileId,
       },
     },
   };
+}
+
+/** True if a save changed when the routine is due (not its name, icon, tags…). */
+function scheduleFieldsChanged(a: Routine, b: Routine): boolean {
+  return (
+    a.ruleType !== b.ruleType ||
+    a.intervalMinutes !== b.intervalMinutes ||
+    a.loopWindowStartMinutes !== b.loopWindowStartMinutes ||
+    a.loopWindowEndMinutes !== b.loopWindowEndMinutes ||
+    a.dependsOnRoutineId !== b.dependsOnRoutineId ||
+    a.dependencyDelayMinutes !== b.dependencyDelayMinutes
+  );
 }
 
 export function applyToggleRoutineActive(

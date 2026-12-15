@@ -1,5 +1,5 @@
-import { formatMinuteOfDay } from '../utils/timeFormatters';
 import type { TimeSuggestion } from '../engine/scheduleSuggestions';
+import { suggestionTarget } from '../components/ScheduleSuggestionCard';
 import { evaluateRoutineSetTimes } from '../engine/setTimesSchedule';
 import React, {
   createContext,
@@ -56,7 +56,7 @@ import {
   applySnoozeRoutine,
   applyToggleRoutineActive,
   applyResetSetTimesTally,
-  applySetTimesSuggestion,
+  applySuggestion,
   applyDismissSuggestion,
   refreshSetTimesDue,
   applyUpdateLogEntry,
@@ -631,8 +631,8 @@ export const CadenceProvider: React.FC<{
         return savedId;
       },
       applySuggestion: (routineId, suggestion) => {
-        commitDb((prev) => applySetTimesSuggestion(prev, routineId, suggestion, Date.now()));
-        showBanner(`Moved to ${formatMinuteOfDay(suggestion.toMinutes, dbRef.current.settings.use24HourFormat)}`);
+        commitDb((prev) => applySuggestion(prev, routineId, suggestion, Date.now()));
+        showBanner(`Changed to ${suggestionTarget(suggestion, dbRef.current.settings.use24HourFormat)}`);
         scheduleAutoSync();
       },
       dismissSuggestion: (key) => {

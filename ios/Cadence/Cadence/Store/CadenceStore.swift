@@ -284,6 +284,14 @@ final class CadenceStore {
                 existing.dependsOnSyncUuid != dependsOnSyncUuid ||
                 existing.dependencyDelayMinutes != dependencyDelayMinutes ||
                 existing.isActive != isActive
+            // Note schedule changes on this device for the suggestion cooldown (not name, icon, tags…).
+            if existing.ruleType != ruleType || existing.intervalMinutes != intervalMinutes ||
+                existing.loopWindowStartMinutes != loopWindowStartMinutes ||
+                existing.loopWindowEndMinutes != loopWindowEndMinutes ||
+                existing.dependsOnSyncUuid != dependsOnSyncUuid ||
+                existing.dependencyDelayMinutes != dependencyDelayMinutes {
+                settings.noteScheduleEdited(existing.syncUuid)
+            }
 
             existing.name = trimmed
             existing.notes = notes
@@ -332,6 +340,7 @@ final class CadenceStore {
                 setTimesJson: storedSchedule(previous: nil)
             )
             created.nextDueAtMillis = RoutineScheduleEngine.computeInitialNextDue(routine: created, nowMillis: now)
+            settings.noteScheduleEdited(created.syncUuid)
             modelContext.insert(created)
         }
         persistAndNotify()
@@ -741,33 +750,53 @@ final class CadenceStore {
         return changed
     }
 
-    /// Applies a schedule suggestion: moves one time. Counts as a schedule change.
+    /// Applies a schedule suggestion. No edit cooldown: the applied value now matches the
+    /// logs, so it won't be suggested again, and the routine's other suggestions stay.
     func applySuggestion(_ suggestion: TimeSuggestion, to routineSyncUuid: String) {
-        guard let routine = allRoutines.first(where: { $0.syncUuid == routineSyncUuid }),
-              let schedule = routine.setTimesSchedule else { return }
+        guard let routine = allRoutines.first(where: { $0.syncUuid == routineSyncUuid }) else { return }
         let now = TimeFormatters.nowMillis
-        var next = ScheduleSuggestions.apply(schedule, suggestion)
-        next.editedAtMillis = now
-        routine.setTimesJson = next.toJsonString()
+        switch suggestion.kind {
+        case .setTime:
+            guard let schedule = routine.setTimesSchedule else { return }
+            // A changed At Set Times schedule restarts the missed tally.
+            var next = ScheduleSuggestions.apply(schedule, suggestion)
+            next.editedAtMillis = now
+            routine.setTimesJson = next.toJsonString()
+        case .interval, .loopStart, .delay:
+            let oldDelay = routine.dependencyDelayMinutes
+            switch suggestion.kind {
+            case .interval: routine.intervalMinutes = suggestion.toMinutes
+            case .loopStart: routine.loopWindowStartMinutes = suggestion.toMinutes
+            default: routine.dependencyDelayMinutes = suggestion.toMinutes
+            }
+            // Move the current due time with the change.
+            if routine.isActive && routine.snoozedUntilMillis == nil {
+                if suggestion.kind == .delay {
+                    routine.nextDueAtMillis = routine.nextDueAtMillis.map { $0 + Int64(routine.dependencyDelayMinutes - oldDelay) * 60_000 }
+                } else if let last = routine.lastLoggedAtMillis {
+                    routine.nextDueAtMillis = RoutineScheduleEngine.computeNextDueAfterLog(routine: routine, loggedAtMillis: last)
+                }
+            }
+        }
         routine.updatedAtMillis = now
         persistAndNotify()
     }
 
     /// Suggestions for a routine, for the profile's owner only (docs/insights.md).
     func suggestions(for routine: RoutineModel) -> [TimeSuggestion] {
-        guard routine.ruleType == .setTimes, let schedule = routine.setTimesSchedule else { return [] }
+        guard routine.isActive, routine.ruleType != .manualOnly else { return [] }
         let profile = profiles.first { $0.syncUuid == routine.profileSyncUuid }
         let shared = (profile?.memberUidsList.count ?? 0) > 1
         if shared {
             guard let owner = profile?.ownerUid, owner == authorProvider()?.uid else { return [] }
         }
-        return ScheduleSuggestions.suggestSetTimes(
-            routineKey: routine.syncUuid,
-            schedule: schedule,
-            createdAtMillis: routine.createdAtMillis,
+        return ScheduleSuggestions.suggest(
+            for: routine,
             logMillis: logMillis(for: routine.syncUuid),
             nowMillis: nowMillis / 60_000 * 60_000,
-            dismissed: settings.dismissedSuggestions
+            parentLogMillis: routine.dependsOnSyncUuid.map { logMillis(for: $0) } ?? [],
+            dismissed: settings.dismissedSuggestions,
+            scheduleEditedAtMillis: settings.scheduleEditedAt[routine.syncUuid]
         )
     }
 

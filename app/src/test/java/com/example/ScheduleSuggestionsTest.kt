@@ -1,6 +1,9 @@
 package com.example
 
+import com.example.data.local.entity.RoutineEntity
+import com.example.data.local.entity.ScheduleRuleType
 import com.example.domain.engine.ScheduleSuggestions
+import com.example.domain.engine.SuggestionKind
 import com.example.domain.engine.SetTimesSchedule
 import com.example.domain.engine.TimeSuggestion
 import org.junit.Assert.assertEquals
@@ -35,12 +38,47 @@ class ScheduleSuggestionsTest {
         }
 
     private fun suggest(s: SetTimesSchedule, logs: List<Long>, dismissed: Map<String, Long> = emptyMap()) =
-        ScheduleSuggestions.suggestSetTimes("r1", s, created, logs, now, dismissed, zone)
+        ScheduleSuggestions.suggestForRoutine(
+            routine(ScheduleRuleType.SET_TIMES, uuid = "r1").copy(setTimesJson = s.toJson().toString()),
+            logs, now, dismissed = dismissed, zone = zone,
+        )
+
+    private fun routine(
+        rule: ScheduleRuleType = ScheduleRuleType.AFTER_COMPLETION,
+        interval: Int = 180,
+        delay: Int = 0,
+        uuid: String = "r2",
+    ) = RoutineEntity(
+        name = "Test",
+        colorArgb = 0L,
+        ruleType = rule,
+        intervalMinutes = interval,
+        loopWindowStartMinutes = 7 * 60,
+        loopWindowEndMinutes = 21 * 60,
+        dependencyDelayMinutes = delay,
+        createdAtMillis = created,
+        syncUuid = uuid,
+    )
+
+    /** Logs every [gap] min (plus wobble) from startH:startMi until endH each day, for [days] days. */
+    private fun loop(days: Int, startH: Int, startMi: Int, gap: Int, endH: Int, wobble: List<Int> = listOf(0, 5, -5, 10, -10)): List<Long> {
+        val out = mutableListOf<Long>()
+        var k = 0
+        for (i in 0 until days) {
+            var m = startH * 60 + startMi
+            while (m <= endH * 60) {
+                out += LocalDateTime.of(2026, 12, 14, 0, 0).minusDays(i.toLong())
+                    .plusMinutes((m + wobble[k++ % wobble.size]).toLong()).atZone(zone).toInstant().toEpochMilli()
+                m += gap
+            }
+        }
+        return out
+    }
 
     @Test fun suggestsMovingATimeToWhenItIsDone() {
         val s = suggest(schedule(), daily(21, 7, 40) + daily(21, 20, 0))
         // The first morning log completes the evening slot before it (still open until 8:00), so 20 match.
-        assertEquals(listOf(TimeSuggestion("r1:480", 480, 460, 20, 20, 19)), s)
+        assertEquals(listOf(TimeSuggestion("r1:480", SuggestionKind.SET_TIME, 480, 460, 20, 20, 19)), s)
         assertEquals(listOf(460, 1200), ScheduleSuggestions.apply(schedule(), s[0]).timesMinutes)
     }
 
@@ -76,5 +114,45 @@ class ScheduleSuggestionsTest {
     @Test fun wontMoveATimePastAnotherOne() {
         val s = suggest(schedule(listOf(480, 540), grace = 120), daily(21, 9, 10))
         assertTrue(s.none { it.fromMinutes == 480 })
+    }
+
+    // Other rules
+
+    @Test fun fromLoggedEventIntervalToTypicalGap() {
+        val s = ScheduleSuggestions.suggestForRoutine(routine(), loop(20, 7, 0, 240, 23), now, zone = zone)
+        assertEquals(listOf(Triple(SuggestionKind.INTERVAL, 180, 240)), s.map { Triple(it.kind, it.fromMinutes, it.toMinutes) })
+        assertEquals("r2:INTERVAL", s[0].key)
+        assertTrue(ScheduleSuggestions.suggestForRoutine(routine(), loop(20, 7, 0, 180, 22), now, zone = zone).isEmpty())
+        assertTrue(ScheduleSuggestions.suggestForRoutine(routine(), loop(20, 7, 0, 195, 22, listOf(0)), now, zone = zone).isEmpty())
+    }
+
+    @Test fun loopInDayStartTimeAndInDayInterval() {
+        val s = ScheduleSuggestions.suggestForRoutine(routine(ScheduleRuleType.DAILY_LOOP, interval = 60), loop(20, 8, 30, 90, 20, listOf(0)), now, zone = zone)
+        assertEquals(
+            listOf(Triple(SuggestionKind.LOOP_START, 420, 510), Triple(SuggestionKind.INTERVAL, 60, 90)),
+            s.map { Triple(it.kind, it.fromMinutes, it.toMinutes) },
+        )
+    }
+
+    @Test fun dependentChainDelayToTypicalTimeAfterPrerequisite() {
+        val parents = (0 until 20).map { at(2026, 12, 14, 7, 0) - it * 86_400_000L }
+        val wob = listOf(0, 5, -5, 10, -10)
+        val logs = parents.mapIndexed { i, p -> p + (40 + wob[i % 5]) * 60_000L }
+        val r = routine(ScheduleRuleType.AFTER_DEPENDENCY)
+        val s = ScheduleSuggestions.suggestForRoutine(r, logs, now, parentLogMillis = parents, zone = zone)
+        assertEquals(listOf(listOf(0, 40, 20)), s.map { listOf(it.fromMinutes, it.toMinutes, it.matched) })
+        assertEquals(SuggestionKind.DELAY, s[0].kind)
+        val extra = ScheduleSuggestions.suggestForRoutine(r, logs + parents.map { it + 3 * 3_600_000L }, now, parentLogMillis = parents, zone = zone)
+        assertEquals(20, extra[0].matched)
+    }
+
+    @Test fun onDemandHasNothingToSuggest() {
+        assertTrue(ScheduleSuggestions.suggestForRoutine(routine(ScheduleRuleType.MANUAL_ONLY), loop(20, 7, 0, 240, 23), now, zone = zone).isEmpty())
+    }
+
+    @Test fun waitsAfterThisDeviceChangedTheScheduleAndHonorsNotNow() {
+        val logs = loop(20, 7, 0, 240, 23)
+        assertTrue(ScheduleSuggestions.suggestForRoutine(routine(), logs, now, scheduleEditedAtMillis = at(2026, 12, 5), zone = zone).isEmpty())
+        assertTrue(ScheduleSuggestions.suggestForRoutine(routine(), logs, now, dismissed = mapOf("r2:INTERVAL" to now + 1), zone = zone).isEmpty())
     }
 }

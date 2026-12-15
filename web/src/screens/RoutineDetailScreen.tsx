@@ -285,7 +285,10 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
           <ScheduleSuggestionCards
             routine={routine}
             logs={routineLogs}
+            parentLogs={parentLogs}
+            parentName={uiState.routines.find((r) => r.routine.id === routine.dependsOnRoutineId)?.routine.name ?? null}
             dismissed={uiState.settings.dismissedSuggestions ?? {}}
+            scheduleEditedAtMillis={uiState.settings.scheduleEditedAt?.[routine.syncUuid] ?? null}
             nowMillis={uiState.nowMillis}
             use24Hour={uiState.settings.use24HourFormat}
             onApply={(s) => actions.applySuggestion(routine.id, s)}
