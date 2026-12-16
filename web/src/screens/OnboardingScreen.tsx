@@ -1,3 +1,4 @@
+import { assetUrl } from '../utils/assetUrl';
 import React, { useState } from 'react';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import { FOCUS_PACKS } from '../models/focusPacks';
@@ -22,7 +23,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
     <div className="main-scroll" style={{ paddingBottom: 36 }}>
       <div className="page-column">
         <div className="hero-card" style={{ padding: 24 }}>
-          <img src="/calm-routine-art.jpg" alt="" className="hero-art-bg" />
+          <img src={assetUrl('calm-routine-art.jpg')} alt="" className="hero-art-bg" />
           <div className="hero-content col-gap-12">
             <span className="hero-pill" style={{ alignSelf: 'flex-start' }}>
               <Sparkles size={14} />
