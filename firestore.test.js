@@ -960,3 +960,24 @@ test("At Set Times: schedules are validated and required for the rule", async ()
     routines.doc("rout-old2").set({ ...validRoutineDoc(ALICE_UID, "rout-old2", "prof-1", created), setTimes: "daily" })
   );
 });
+
+test("colours: the web app's whole-number doubles are accepted, fractions aren't", async () => {
+  const aliceRoot = testEnv.authenticatedContext(ALICE_UID).firestore().collection("users").doc(ALICE_UID);
+  // Sage as a Compose colour long: 0xFF2B5B4E << 32, signed. Past 2^53, so the JS SDK sends a double.
+  const sage = -59853779473793024;
+  await assertSucceeds(
+    aliceRoot.collection("profiles").doc("prof-web").set({ ...validProfileDoc(ALICE_UID, "prof-web"), colorArgb: sage })
+  );
+  await assertSucceeds(
+    aliceRoot.collection("tags").doc("tag-web").set({ ...validTagDoc(ALICE_UID, "tag-web", "prof-web"), colorArgb: sage })
+  );
+  await assertSucceeds(
+    aliceRoot.collection("routines").doc("rout-web").set({ ...validRoutineDoc(ALICE_UID, "rout-web", "prof-web"), colorArgb: sage })
+  );
+  await assertFails(
+    aliceRoot.collection("profiles").doc("prof-frac").set({ ...validProfileDoc(ALICE_UID, "prof-frac"), colorArgb: 1.5 })
+  );
+  await assertFails(
+    aliceRoot.collection("profiles").doc("prof-str").set({ ...validProfileDoc(ALICE_UID, "prof-str"), colorArgb: "sage" })
+  );
+});
