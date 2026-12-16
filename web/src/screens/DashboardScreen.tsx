@@ -1,3 +1,4 @@
+import { assetUrl } from '../utils/assetUrl';
 import React, { useMemo, useState } from 'react';
 import {
   BellRing,
@@ -171,7 +172,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
       {/* Hero Status Card */}
       <div className="hero-card">
-        <img src="/calm-routine-art.jpg" alt="" className="hero-art-bg" />
+        <img src={assetUrl('calm-routine-art.jpg')} alt="" className="hero-art-bg" />
         <div className="hero-content col-gap-12">
           <div className="row-between" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div>
