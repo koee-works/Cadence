@@ -17,18 +17,18 @@ import {
   UpdateData,
   arrayUnion,
   collection,
-  deleteDoc,
+  deleteDoc as firestoreDeleteDoc,
   deleteField,
   doc,
-  getDoc,
-  getDocs,
+  getDoc as firestoreGetDoc,
+  getDocs as firestoreGetDocs,
   getFirestore,
   onSnapshot,
   query,
   serverTimestamp,
-  setDoc,
+  setDoc as firestoreSetDoc,
   Timestamp,
-  updateDoc,
+  updateDoc as firestoreUpdateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -62,6 +62,46 @@ export const CADENCE_FIREBASE_PROJECT_ID = 'gen-lang-client-0071358815';
 export const CADENCE_FIRESTORE_DATABASE_ID =
   'ai-studio-android-cadence-497afb5e-7bd2-4d5f-ad18-55dd6744702c';
 const FIREBASE_CONFIG_OVERRIDE_KEY = 'cadence.web.firebase_config.v1';
+
+// ---------------------------------------------------------------------------------------
+// Firestore calls that say which document was refused. Firestore's own "Missing or
+// insufficient permissions" doesn't, which makes a rules problem hard to find.
+
+type DocRef = Parameters<typeof firestoreGetDoc>[0];
+type QueryRef = Parameters<typeof firestoreGetDocs>[0];
+
+function refPath(ref: unknown): string {
+  const r = ref as { path?: string; _query?: { path?: { segments?: string[] } } };
+  return r.path ?? r._query?.path?.segments?.join('/') ?? 'a query';
+}
+
+async function described<T>(action: string, ref: unknown, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === 'permission-denied') {
+      const where = `${action} ${refPath(ref)}`;
+      console.error(`[Cadence sync] Refused by Firestore rules: ${where}`, e);
+      const err = new Error(`Missing or insufficient permissions (${where}).`);
+      (err as Error & { code?: string }).code = code;
+      throw err;
+    }
+    throw e;
+  }
+}
+
+const setDoc = ((ref: DocRef, data: unknown, options?: unknown) =>
+  described('write', ref, () =>
+    options === undefined
+      ? firestoreSetDoc(ref as never, data as never)
+      : firestoreSetDoc(ref as never, data as never, options as never),
+  )) as typeof firestoreSetDoc;
+const updateDoc = ((ref: DocRef, ...rest: unknown[]) =>
+  described('update', ref, () => (firestoreUpdateDoc as (...a: unknown[]) => Promise<void>)(ref, ...rest))) as typeof firestoreUpdateDoc;
+const deleteDoc = ((ref: DocRef) => described('delete', ref, () => firestoreDeleteDoc(ref))) as typeof firestoreDeleteDoc;
+const getDoc = ((ref: DocRef) => described('read', ref, () => firestoreGetDoc(ref))) as typeof firestoreGetDoc;
+const getDocs = ((ref: QueryRef) => described('read', ref, () => firestoreGetDocs(ref))) as typeof firestoreGetDocs;
 
 /** A stored code in the current format, or null (none, or a pre-keycard code). */
 export function normalizeInviteCode(raw: string): string | null {
@@ -1229,7 +1269,7 @@ export async function joinSharedProfileByCodeRemote(
     updatedAt: serverTimestamp(),
   });
   try {
-    await batch.commit();
+    await described('join (batch)', inviteRef, () => batch.commit());
   } catch (err) {
     const denied = err instanceof Error && /permission/i.test(err.message);
     if (denied) {
