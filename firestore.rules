@@ -26,6 +26,13 @@ service cloud.firestore {
       return resource.data;
     }
 
+    // Colours are Compose colour longs (ARGB in the high 32 bits). Those are past JavaScript's
+    // safe-integer range, so the web app's Firestore SDK sends them as whole-number doubles;
+    // Android and iOS send int64. Both read back exactly.
+    function isColorValue(v) {
+      return v is int || (v is float && v == math.floor(v));
+    }
+
     function isValidServerTimestamps(data) {
       return data.createdAt is timestamp &&
              data.createdAt <= request.time &&
@@ -39,7 +46,7 @@ service cloud.firestore {
              isValidId(data.syncUuid) &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
              data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
-             data.colorArgb is int &&
+             isColorValue(data.colorArgb) &&
              data.createdAtMillis is int && data.createdAtMillis >= 0 &&
              data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
              (!('packKey' in data) || (data.packKey is string && data.packKey.size() >= 1 && data.packKey.size() <= 64)) &&
@@ -52,7 +59,7 @@ service cloud.firestore {
              isValidId(data.syncUuid) &&
              isValidId(data.profileSyncUuid) &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
-             data.colorArgb is int &&
+             isColorValue(data.colorArgb) &&
              data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
              data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
              isValidServerTimestamps(data);
@@ -87,7 +94,7 @@ service cloud.firestore {
              data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
              data.notes is string && data.notes.size() <= 2000 &&
              data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
-             data.colorArgb is int &&
+             isColorValue(data.colorArgb) &&
              data.ruleType in ['AFTER_COMPLETION', 'DAILY_LOOP', 'AFTER_DEPENDENCY', 'MANUAL_ONLY', 'SET_TIMES'] &&
              (data.ruleType != 'SET_TIMES' || 'setTimes' in data) &&
              (!('setTimes' in data) || isValidSetTimes(data.setTimes)) &&
@@ -119,7 +126,7 @@ service cloud.firestore {
              (!('routineSyncUuid' in data) || isValidId(data.routineSyncUuid)) &&
              data.routineNameSnapshot is string && data.routineNameSnapshot.size() >= 1 && data.routineNameSnapshot.size() <= 160 &&
              data.routineIconSnapshot is string && data.routineIconSnapshot.size() >= 1 && data.routineIconSnapshot.size() <= 64 &&
-             data.routineColorArgb is int &&
+             isColorValue(data.routineColorArgb) &&
              data.loggedAtMillis is int && data.loggedAtMillis >= 0 &&
              (!('elapsedSincePreviousMillis' in data) || (data.elapsedSincePreviousMillis is int && data.elapsedSincePreviousMillis >= 0)) &&
              (!('triggeredByRoutineName' in data) || (data.triggeredByRoutineName is string && data.triggeredByRoutineName.size() <= 160)) &&
@@ -333,7 +340,7 @@ service cloud.firestore {
              data.memberNames.size() <= 20 &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
              data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
-             data.colorArgb is int &&
+             isColorValue(data.colorArgb) &&
              data.createdAtMillis is int && data.createdAtMillis >= 0 &&
              data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
              (!('packKey' in data) || (data.packKey is string && data.packKey.size() >= 1 && data.packKey.size() <= 64)) &&
@@ -356,7 +363,7 @@ service cloud.firestore {
              isValidId(data.profileSyncUuid) &&
              data.updatedByUid == request.auth.uid &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
-             data.colorArgb is int &&
+             isColorValue(data.colorArgb) &&
              data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
              data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
              isValidServerTimestamps(data);
@@ -371,7 +378,7 @@ service cloud.firestore {
              data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
              data.notes is string && data.notes.size() <= 2000 &&
              data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 64 &&
-             data.colorArgb is int &&
+             isColorValue(data.colorArgb) &&
              data.ruleType in ['AFTER_COMPLETION', 'DAILY_LOOP', 'AFTER_DEPENDENCY', 'MANUAL_ONLY', 'SET_TIMES'] &&
              (data.ruleType != 'SET_TIMES' || 'setTimes' in data) &&
              (!('setTimes' in data) || isValidSetTimes(data.setTimes)) &&
@@ -403,7 +410,7 @@ service cloud.firestore {
              (!('routineSyncUuid' in data) || isValidId(data.routineSyncUuid)) &&
              data.routineNameSnapshot is string && data.routineNameSnapshot.size() >= 1 && data.routineNameSnapshot.size() <= 160 &&
              data.routineIconSnapshot is string && data.routineIconSnapshot.size() >= 1 && data.routineIconSnapshot.size() <= 64 &&
-             data.routineColorArgb is int &&
+             isColorValue(data.routineColorArgb) &&
              data.loggedAtMillis is int && data.loggedAtMillis >= 0 &&
              (!('elapsedSincePreviousMillis' in data) || (data.elapsedSincePreviousMillis is int && data.elapsedSincePreviousMillis >= 0)) &&
              (!('triggeredByRoutineName' in data) || (data.triggeredByRoutineName is string && data.triggeredByRoutineName.size() <= 160)) &&
