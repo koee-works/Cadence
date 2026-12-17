@@ -113,7 +113,7 @@ fun ScheduleSuggestionCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onDismiss) { Text("Not Now") }
+                TextButton(onClick = onDismiss) { Text("Hide for 30 Days") }
                 Button(onClick = onApply) { Text(t.button) }
             }
         }

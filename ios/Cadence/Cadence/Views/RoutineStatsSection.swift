@@ -249,7 +249,7 @@ struct ScheduleSuggestionRow: View {
             }
             HStack {
                 Spacer()
-                Button("Not Now", action: onDismiss).buttonStyle(.borderless)
+                Button("Hide for 30 Days", action: onDismiss).buttonStyle(.borderless)
                 Button(t.button, action: onApply).buttonStyle(.borderedProminent)
             }
         }

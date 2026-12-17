@@ -146,6 +146,8 @@ export interface UserSettings {
   lastSyncMillis: number | null;
   lastSyncStatus: string;
   lastSyncError: string | null;
+  /** Technical details for "Copy Error Details", when the last error has any. */
+  lastSyncErrorDetails?: string | null;
   lastBackupMillis: number | null;
   davServerUrl: string;
   davUsername: string;

@@ -806,3 +806,68 @@ button {
   margin: 4px 0;
   flex-shrink: 0;
 }
+
+/* Inline field error: shown after a Save attempt, cleared as soon as the field is fixed. */
+.field-error {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--error);
+}
+
+/* Square 44×44 icon button (WCAG AA target) and its tooltip. */
+.icon-btn-44 {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.tooltip-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  background: var(--on-surface);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 20;
+}
+.tooltip-anchor:focus-within .tooltip {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .tooltip-anchor:hover .tooltip {
+    opacity: 1;
+  }
+}
+
+/* 44px-tall selection chip (filter / day / period pickers). */
+.choice-chip {
+  min-height: 44px;
+  padding: 0 12px;
+}
+.choice-chip-square {
+  min-width: 44px;
+  padding: 0 4px;
+}
+.btn-sm.choice-chip {
+  font-size: 14px;
+}
+
+/* Switches stay 48×28 to look at but take taps across 48×44 (WCAG AA target). */
+.switch-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -9px 0;
+}

@@ -142,13 +142,27 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
     [uiState.routines, routineId],
   );
 
-  const canSave =
-    name.trim().length > 0 &&
-    (ruleType !== 'AFTER_DEPENDENCY' || dependsOnRoutineId != null) &&
-    (ruleType !== 'SET_TIMES' || setTimesProblem(setTimes) == null);
+  // Save stays clickable; a click with something missing shows what's missing and goes there.
+  const [showErrors, setShowErrors] = useState(false);
+  const nameError = name.trim().length === 0 ? 'Enter a name for this routine.' : null;
+  const prerequisiteError =
+    ruleType === 'AFTER_DEPENDENCY' && dependsOnRoutineId == null ? 'Choose the routine this one follows.' : null;
+  const scheduleError = ruleType === 'SET_TIMES' ? setTimesProblem(setTimes) : null;
+  const canSave = !nameError && !prerequisiteError && !scheduleError;
 
   const handleSave = () => {
-    if (!canSave) return;
+    if (!canSave) {
+      setShowErrors(true);
+      const firstId = nameError
+        ? 'routine-name-input'
+        : prerequisiteError
+          ? 'routine-prerequisite'
+          : 'set-times-status';
+      const el = document.getElementById(firstId);
+      el?.scrollIntoView({ block: 'center' });
+      if (el instanceof HTMLInputElement) el.focus();
+      return;
+    }
     const savedId = actions.saveRoutine({
       existingId: routineId,
       name,
@@ -190,7 +204,6 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
         <button
           type="button"
           className="btn btn-primary btn-sm"
-          disabled={!canSave}
           onClick={handleSave}
         >
           <Check size={16} />
@@ -205,7 +218,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
         </h3>
         <div>
           <label className="field-label" htmlFor="routine-name-input">
-            Routine name (e.g., Feeding, Diaper Change)
+            Routine name
           </label>
           <input
             id="routine-name-input"
@@ -213,9 +226,16 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
             className="input-control"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Routine name"
+            placeholder="Feeding"
             maxLength={120}
+            aria-invalid={showErrors && nameError ? true : undefined}
+            aria-describedby={showErrors && nameError ? 'routine-name-error' : undefined}
           />
+          {showErrors && nameError && (
+            <p id="routine-name-error" className="field-error" role="alert">
+              {nameError}
+            </p>
+          )}
         </div>
 
         <div>
@@ -336,6 +356,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
         {ruleType === 'SET_TIMES' && (
           <SetTimesEditor
             value={setTimes}
+            showProblem={showErrors}
             onChange={setSetTimes}
             use24Hour={uiState.settings.use24HourFormat}
           />
@@ -368,7 +389,14 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
         {ruleType === 'AFTER_DEPENDENCY' && (
           <div className="col-gap-12">
             <div>
-              <span className="field-label">Prerequisite Routine (A -&gt; B)</span>
+              <span className="field-label" id="routine-prerequisite">
+                Prerequisite Routine (A -&gt; B)
+              </span>
+              {showErrors && prerequisiteError && availablePrerequisites.length > 0 && (
+                <p className="field-error" role="alert">
+                  {prerequisiteError}
+                </p>
+              )}
               {availablePrerequisites.length === 0 ? (
                 <p style={{ margin: 0, fontSize: 13, color: 'var(--error)', fontWeight: 600 }}>
                   Create another routine first so this one can depend on it.

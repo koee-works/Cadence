@@ -19,7 +19,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
     <span className="muted-text" style={{ flex: 'none', whiteSpace: 'nowrap' }}>
       {label}
     </span>
-    <span style={{ fontWeight: 700, textAlign: 'right', minWidth: 0 }}>{children}</span>
+    <span style={{ fontWeight: 600, textAlign: 'right', minWidth: 0 }}>{children}</span>
   </div>
 );
 
@@ -71,63 +71,61 @@ const CountChart: React.FC<{ stats: RoutineStats }> = ({ stats }) => {
   );
 };
 
-/** Weekday × hour counts, one hue light→dark. */
+/** Weekday × hour counts, one hue light→dark. A CSS grid, so it fits any width. */
 const HeatMap: React.FC<{ heatmap: number[][]; use24Hour: boolean }> = ({ heatmap, use24Hour }) => {
   const max = Math.max(1, ...heatmap.flat());
   const [hover, setHover] = useState<[number, number] | null>(null);
-  const cell = 12;
-  const gap = 2;
-  const left = 30;
-  const width = left + 24 * (cell + gap);
-  const height = 7 * (cell + gap) + 14;
   const busiest = heatmap
     .flatMap((row, d) => row.map((n, h) => ({ d, h, n })))
     .sort((a, b) => b.n - a.n)[0];
+  const busiestText =
+    busiest && busiest.n > 0
+      ? `Busiest: ${WEEKDAYS[busiest.d]} around ${formatMinuteOfDay(busiest.h * 60, use24Hour)}`
+      : 'No logs in this period';
   return (
     <div className="col-gap-8">
-      <div style={{ overflowX: 'auto' }}>
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          width={width}
-          height={height}
-          role="img"
-          aria-label={busiest && busiest.n > 0 ? `Busiest: ${WEEKDAYS[busiest.d]} around ${formatMinuteOfDay(busiest.h * 60, use24Hour)}` : 'No logs in this period'}
-          onMouseLeave={() => setHover(null)}
-        >
-          {heatmap.map((row, d) => (
-            <g key={d}>
-              <text x={0} y={d * (cell + gap) + cell - 2} fontSize={9} fill="var(--on-surface-variant)">
-                {WEEKDAYS[d]}
-              </text>
-              {row.map((n, h) => (
-                <rect
-                  key={h}
-                  x={left + h * (cell + gap)}
-                  y={d * (cell + gap)}
-                  width={cell}
-                  height={cell}
-                  rx={2}
-                  fill={n === 0 ? 'var(--surface-low)' : 'var(--primary)'}
-                  opacity={n === 0 ? 1 : 0.25 + 0.75 * (n / max)}
-                  stroke={hover && hover[0] === d && hover[1] === h ? 'var(--on-surface)' : 'none'}
-                  onMouseEnter={() => setHover([d, h])}
-                />
-              ))}
-            </g>
-          ))}
-          {[0, 6, 12, 18].map((h) => (
-            <text key={h} x={left + h * (cell + gap)} y={height - 2} fontSize={9} fill="var(--on-surface-variant)">
-              {formatMinuteOfDay(h * 60, use24Hour)}
-            </text>
-          ))}
-        </svg>
+      <div
+        role="img"
+        aria-label={busiestText}
+        onMouseLeave={() => setHover(null)}
+        style={{ display: 'grid', gridTemplateColumns: '36px repeat(24, minmax(0, 1fr))', gap: 2, alignItems: 'center' }}
+      >
+        {heatmap.map((row, d) => (
+          <React.Fragment key={d}>
+            <span className="muted-text" style={{ fontSize: 12, lineHeight: 1 }}>
+              {WEEKDAYS[d]}
+            </span>
+            {row.map((n, h) => (
+              <span
+                key={h}
+                onMouseEnter={() => setHover([d, h])}
+                style={{
+                  aspectRatio: '1',
+                  maxHeight: 16,
+                  borderRadius: 2,
+                  background: n === 0 ? 'var(--surface-low)' : 'var(--primary)',
+                  opacity: n === 0 ? 1 : 0.25 + 0.75 * (n / max),
+                  outline: hover && hover[0] === d && hover[1] === h ? '1px solid var(--on-surface)' : 'none',
+                }}
+              />
+            ))}
+          </React.Fragment>
+        ))}
+        <span />
+        {[0, 6, 12, 18].map((h) => (
+          <span
+            key={h}
+            className="muted-text"
+            style={{ gridColumn: `${h + 2} / span 6`, fontSize: 12, whiteSpace: 'nowrap', marginTop: 4 }}
+          >
+            {formatMinuteOfDay(h * 60, use24Hour)}
+          </span>
+        ))}
       </div>
       <span className="muted-text" style={{ fontSize: 12 }}>
         {hover
           ? `${WEEKDAYS[hover[0]]}, ${formatMinuteOfDay(hover[1] * 60, use24Hour)}: ${heatmap[hover[0]][hover[1]]} ${heatmap[hover[0]][hover[1]] === 1 ? 'log' : 'logs'}`
-          : busiest && busiest.n > 0
-            ? `Busiest: ${WEEKDAYS[busiest.d]} around ${formatMinuteOfDay(busiest.h * 60, use24Hour)}`
-            : 'No logs in this period'}
+          : busiestText}
       </span>
     </div>
   );
@@ -140,7 +138,8 @@ export const RoutineStatsSection: React.FC<{
   shared: boolean;
   nowMillis: number;
   use24Hour: boolean;
-}> = ({ routine, logs, parentLogs, shared, nowMillis, use24Hour }) => {
+  onLogNow: () => void;
+}> = ({ routine, logs, parentLogs, shared, nowMillis, use24Hour, onLogNow }) => {
   const [range, setRange] = useState<StatsRange>(30);
   // Recompute when logs or settings change, or once a minute, not on every clock tick.
   const minute = Math.floor(nowMillis / 60_000);
@@ -157,6 +156,24 @@ export const RoutineStatsSection: React.FC<{
     [routine, logs, parentLogs, shared, range, minute],
   );
 
+  if (logs.length === 0) {
+    return (
+      <div className="card col-gap-12" style={{ padding: 16 }}>
+        <h3 className="font-display" style={{ fontSize: 16 }}>
+          No stats yet
+        </h3>
+        <p className="muted-text" style={{ margin: 0, fontSize: 14 }}>
+          Log this routine and its streaks, timing and busiest hours show up here.
+        </p>
+        <div>
+          <button type="button" className="btn btn-primary btn-sm choice-chip" onClick={onLogNow}>
+            Log Now
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="card col-gap-12" style={{ padding: 16 }}>
       <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -170,11 +187,10 @@ export const RoutineStatsSection: React.FC<{
               <button
                 key={label}
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm choice-chip"
                 aria-pressed={selected}
                 onClick={() => setRange(value)}
                 style={{
-                  minHeight: 32,
                   background: selected ? 'var(--primary-container)' : 'var(--surface-low)',
                   color: selected ? 'var(--on-primary-container)' : 'var(--on-surface)',
                   borderColor: selected ? 'var(--primary)' : 'var(--card-border)',
@@ -242,7 +258,7 @@ export const RoutineStatsSection: React.FC<{
       )}
 
       <div className="col-gap-8">
-        <span className="muted-text" style={{ fontSize: 13, fontWeight: 700 }}>
+        <span className="muted-text" style={{ fontSize: 14, fontWeight: 600 }}>
           Time of day
         </span>
         <HeatMap heatmap={stats.heatmap} use24Hour={use24Hour} />

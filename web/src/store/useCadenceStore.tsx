@@ -368,6 +368,7 @@ export const CadenceProvider: React.FC<{
         }
       } catch (err) {
         const friendly = err instanceof Error ? err.message : 'Sync failed';
+        const details = (err as { details?: string } | null)?.details ?? null;
         if (err instanceof FolderAccessNeededError) void refreshFolderAccess();
         commitDb((prev) => ({
           ...prev,
@@ -375,6 +376,7 @@ export const CadenceProvider: React.FC<{
             ...prev.settings,
             lastSyncStatus: isBackground ? 'Auto-sync deferred' : 'Sync failed',
             lastSyncError: friendly,
+            lastSyncErrorDetails: details,
           },
         }));
         setSyncOperationState({ kind: 'error', message: friendly });
@@ -819,6 +821,7 @@ export const CadenceProvider: React.FC<{
             folderSyncState: null,
             lastSyncStatus: `${SYNC_PROVIDER_META.FOLDER.label} selected`,
             lastSyncError: null,
+          lastSyncErrorDetails: null,
           },
         }));
         if ((await refreshFolderAccess()) === 'granted') await syncNow(false);
