@@ -615,6 +615,7 @@ fun SettingsScreen(
                     isGoogleSignedIn = uiState.isGoogleSignedIn,
                     googleAccountEmail = uiState.googleAccountEmail,
                     onSelectSyncProvider = onSelectSyncProvider,
+                    isGoogleSignInAvailable = remember { GoogleAuthHelper.isConfigured(context) },
                     onSetAutoSyncEnabled = onSetAutoSyncEnabled,
                     onGoogleSignIn = {
                         GoogleAuthHelper.onGoogleSignInClicked(
