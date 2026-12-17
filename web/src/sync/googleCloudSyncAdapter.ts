@@ -83,8 +83,12 @@ async function described<T>(action: string, ref: unknown, run: () => Promise<T>)
     if (code === 'permission-denied') {
       const where = `${action} ${refPath(ref)}`;
       console.error(`[Cadence sync] Refused by Firestore rules: ${where}`, e);
-      const err = new Error(`Missing or insufficient permissions (${where}).`);
-      (err as Error & { code?: string }).code = code;
+      // Plain words in the app; the technical part goes to "Copy Error Details".
+      const err = new Error(
+        'Google Cloud turned down part of this sync, so it stopped. Nothing on this device changed. Copy the details to get help.',
+      );
+      (err as Error & { code?: string; details?: string }).code = code;
+      (err as Error & { details?: string }).details = `permission-denied: ${where}`;
       throw err;
     }
     throw e;

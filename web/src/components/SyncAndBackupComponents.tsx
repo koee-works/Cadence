@@ -600,16 +600,31 @@ export const SyncAndBackupCard: React.FC<{
 
       {settings.lastSyncError && (
         <div
+          role="alert"
+          className="col-gap-8"
           style={{
             background: 'var(--overdue-bg)',
             color: 'var(--overdue-fg)',
-            padding: 10,
+            padding: 12,
             borderRadius: 'var(--r-sm)',
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: 600,
           }}
         >
           {settings.lastSyncError}
+          {settings.lastSyncErrorDetails && (
+            <div>
+              <button
+                type="button"
+                className="btn btn-sm btn-outlined choice-chip"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(settings.lastSyncErrorDetails ?? '');
+                }}
+              >
+                Copy Error Details
+              </button>
+            </div>
+          )}
         </div>
       )}
 

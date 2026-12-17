@@ -8,7 +8,8 @@ import {
   formatIsoDate,
   nextSlotAfter,
 } from '../engine/setTimesSchedule';
-import { formatDateTimeShort, formatDurationMinutes } from '../utils/timeFormatters';
+import { formatDateTimeShort, formatDurationMinutes, formatMinuteOfDay } from '../utils/timeFormatters';
+import { TooltipIconButton } from './TooltipIconButton';
 
 const PATTERNS: Array<[SchedulePattern, string]> = [
   ['DAILY', 'Every day'],
@@ -54,11 +55,8 @@ const Chip: React.FC<{
     onClick={onClick}
     aria-pressed={selected}
     aria-label={label}
-    className="btn btn-sm"
+    className={`btn btn-sm choice-chip${square ? ' choice-chip-square' : ''}`}
     style={{
-      minHeight: 36,
-      minWidth: square ? 40 : undefined,
-      padding: square ? '0 6px' : undefined,
       background: selected ? 'var(--primary-container)' : 'var(--surface-low)',
       color: selected ? 'var(--on-primary-container)' : 'var(--on-surface)',
       borderColor: selected ? 'var(--primary)' : 'var(--card-border)',
@@ -72,7 +70,9 @@ export const SetTimesEditor: React.FC<{
   value: SetTimesSchedule;
   onChange: (next: SetTimesSchedule) => void;
   use24Hour: boolean;
-}> = ({ value: s, onChange, use24Hour }) => {
+  /** Show what's missing as an error (after a Save attempt). */
+  showProblem?: boolean;
+}> = ({ value: s, onChange, use24Hour, showProblem = false }) => {
   const set = (patch: Partial<SetTimesSchedule>) => onChange({ ...s, ...patch });
   const times = [...s.timesMinutes].sort((a, b) => a - b);
   const problem = setTimesProblem(s);
@@ -90,7 +90,7 @@ export const SetTimesEditor: React.FC<{
     <div className="col-gap-12">
       {/* Times */}
       <div className="col-gap-8">
-        <span className="field-label" style={{ marginBottom: 0 }}>
+        <span className="field-label" id="set-times-times-label" style={{ marginBottom: 0 }}>
           Times
         </span>
         <div className="wrap-row">
@@ -98,34 +98,32 @@ export const SetTimesEditor: React.FC<{
             <div
               key={`${t}-${i}`}
               className="row-gap-8 surface-low"
-              style={{ padding: '4px 6px 4px 10px', borderRadius: 'var(--r-sm)' }}
+              style={{ padding: '0 0 0 12px', borderRadius: 'var(--r-sm)', gap: 4 }}
             >
               <input
                 type="time"
                 className="input-control"
-                aria-label={`Time ${i + 1}`}
+                id={`set-times-time-${i}`}
+                aria-labelledby={`set-times-times-label set-times-time-${i}`}
                 value={toTimeInput(t)}
-                style={{ border: 'none', background: 'transparent', padding: 0, minHeight: 32, width: 'auto' }}
+                style={{ border: 'none', background: 'transparent', padding: 0, minHeight: 44, width: 'auto' }}
                 onChange={(e) => {
                   const m = fromTimeInput(e.target.value);
                   if (m == null) return;
                   set({ timesMinutes: times.map((x, j) => (j === i ? m : x)).filter((x, j, a) => a.indexOf(x) === j) });
                 }}
               />
-              <button
-                type="button"
-                className="icon-btn"
-                style={{ minWidth: 32, minHeight: 32 }}
-                aria-label={`Remove time ${i + 1}`}
+              <TooltipIconButton
+                label={`Remove ${formatMinuteOfDay(t, use24Hour)}`}
                 onClick={() => set({ timesMinutes: times.filter((_, j) => j !== i) })}
               >
-                <X size={15} />
-              </button>
+                <X size={16} />
+              </TooltipIconButton>
             </div>
           ))}
           {times.length < MAX_TIMES_PER_DAY && (
-            <button type="button" className="btn btn-sm btn-text" onClick={addTime}>
-              <Plus size={15} />
+            <button type="button" className="btn btn-sm btn-text choice-chip" onClick={addTime}>
+              <Plus size={16} />
               Add Time
             </button>
           )}
@@ -191,7 +189,7 @@ export const SetTimesEditor: React.FC<{
 
           {s.pattern === 'DAYS_OF_MONTH' && (
             <div className="col-gap-8">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
                 {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
                   <Chip
                     key={day}
@@ -242,7 +240,7 @@ export const SetTimesEditor: React.FC<{
                   max={365}
                   value={s.everyNDays}
                   aria-label="Number of days"
-                  style={{ width: 72 }}
+                  style={{ width: 80 }}
                   onChange={(e) => {
                     const n = Math.round(Number(e.target.value));
                     if (Number.isFinite(n)) set({ everyNDays: Math.min(365, Math.max(2, n)) });
@@ -253,7 +251,7 @@ export const SetTimesEditor: React.FC<{
               <input
                 type="date"
                 className="input-control"
-                aria-label="Starting date"
+                aria-label="Starting date, every few days"
                 value={s.startDate ?? today()}
                 style={{ width: 'auto' }}
                 onChange={(e) => e.target.value && set({ startDate: e.target.value })}
@@ -263,7 +261,7 @@ export const SetTimesEditor: React.FC<{
         </div>
       ) : (
         <div className="col-gap-8">
-          <span className="field-label" style={{ marginBottom: 0 }}>
+          <span className="field-label" id="set-times-dates-label" style={{ marginBottom: 0 }}>
             Dates
           </span>
           <div className="wrap-row">
@@ -271,28 +269,25 @@ export const SetTimesEditor: React.FC<{
               <div
                 key={d}
                 className="row-gap-8 surface-low"
-                style={{ padding: '4px 6px 4px 10px', borderRadius: 'var(--r-sm)', fontSize: 14 }}
+                style={{ padding: '0 0 0 12px', borderRadius: 'var(--r-sm)', fontSize: 14, gap: 4 }}
               >
                 {new Date(`${d}T00:00`).toLocaleDateString(undefined, {
                   weekday: 'short',
                   month: 'short',
                   day: 'numeric',
                 })}
-                <button
-                  type="button"
-                  className="icon-btn"
-                  style={{ minWidth: 32, minHeight: 32 }}
-                  aria-label={`Remove ${d}`}
+                <TooltipIconButton
+                  label={`Remove ${new Date(`${d}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
                   onClick={() => set({ dates: s.dates.filter((x) => x !== d) })}
                 >
-                  <X size={15} />
-                </button>
+                  <X size={16} />
+                </TooltipIconButton>
               </div>
             ))}
             <input
               type="date"
               className="input-control"
-              aria-label="Add a date"
+              aria-labelledby="set-times-dates-label"
               value=""
               min={today()}
               style={{ width: 'auto' }}
@@ -324,11 +319,24 @@ export const SetTimesEditor: React.FC<{
       </div>
 
       <div
+        id="set-times-status"
         className="surface-low"
-        style={{ padding: '10px 14px', borderRadius: 'var(--r-sm)', fontSize: 13, fontWeight: 600 }}
-        role="status"
+        style={{
+          padding: '12px 16px',
+          borderRadius: 'var(--r-sm)',
+          fontSize: 14,
+          fontWeight: 600,
+          color: problem && showProblem ? 'var(--error)' : undefined,
+        }}
+        role={problem && showProblem ? 'alert' : 'status'}
       >
-        {problem ?? (next != null ? `Next: ${formatDateTimeShort(next, use24Hour)}` : 'No upcoming slots.')}
+        {problem
+          ? showProblem
+            ? problem
+            : 'Finish the schedule to see the next slot.'
+          : next != null
+            ? `Next: ${formatDateTimeShort(next, use24Hour)}`
+            : 'No upcoming slots.'}
       </div>
     </div>
   );

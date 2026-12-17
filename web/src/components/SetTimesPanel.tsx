@@ -7,6 +7,7 @@ import {
   slotsBetween,
 } from '../engine/setTimesSchedule';
 import { formatClockTime, formatDateTimeShort } from '../utils/timeFormatters';
+import { ConfirmDialog } from './ConfirmDialog';
 
 const STATE_STYLE: Record<SlotState, { label: string; bg: string; fg: string }> = {
   done: { label: 'Done', bg: 'var(--primary-container)', fg: 'var(--on-primary-container)' },
@@ -21,8 +22,9 @@ export const SetTimesPanel: React.FC<{
   status: SetTimesStatus;
   nowMillis: number;
   use24Hour: boolean;
+  routineName: string;
   onResetTally: () => void;
-}> = ({ schedule, status, nowMillis, use24Hour, onResetTally }) => {
+}> = ({ schedule, status, nowMillis, use24Hour, routineName, onResetTally }) => {
   const [confirmReset, setConfirmReset] = useState(false);
 
   const dayStart = new Date(nowMillis);
@@ -44,7 +46,7 @@ export const SetTimesPanel: React.FC<{
   return (
     <div className="col-gap-12">
       <div className="col-gap-8">
-        <span className="muted-text" style={{ fontSize: 13, fontWeight: 700 }}>
+        <span className="muted-text" style={{ fontSize: 14, fontWeight: 600 }}>
           Today
         </span>
         {today.length === 0 ? (
@@ -63,18 +65,18 @@ export const SetTimesPanel: React.FC<{
                       : st.label
                   }
                   style={{
-                    padding: '6px 10px',
+                    padding: '8px 12px',
                     borderRadius: 'var(--r-sm)',
                     background: st.bg,
                     color: st.fg,
-                    fontSize: 13,
-                    fontWeight: 700,
-                    gap: 6,
+                    fontSize: 14,
+                    fontWeight: 600,
+                    gap: 8,
                   }}
                 >
                   {slot.state === 'done' && <Check size={14} />}
                   <span className="font-mono">{formatClockTime(slot.atMillis, use24Hour)}</span>
-                  <span style={{ fontWeight: 600 }}>{st.label}</span>
+                  <span style={{ fontWeight: 400 }}>{st.label}</span>
                 </span>
               );
             })}
@@ -84,7 +86,7 @@ export const SetTimesPanel: React.FC<{
 
       <div className="row-between" style={{ fontSize: 14 }}>
         <span className="muted-text">Next slot</span>
-        <span style={{ fontWeight: 700 }}>
+        <span style={{ fontWeight: 600 }}>
           {status.current
             ? formatDateTimeShort(status.current.atMillis, use24Hour)
             : 'None. All dates are past'}
@@ -103,35 +105,23 @@ export const SetTimesPanel: React.FC<{
             className="font-display"
             style={{
               fontSize: 20,
-              fontWeight: 700,
+              fontWeight: 600,
               color: status.missedCount > 0 ? 'var(--overdue-fg)' : 'var(--on-surface)',
             }}
           >
             {status.missedCount}
           </span>
-          {status.missedCount > 0 &&
-            (confirmReset ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-tonal"
-                  onClick={() => {
-                    onResetTally();
-                    setConfirmReset(false);
-                  }}
-                >
-                  Reset to 0
-                </button>
-                <button type="button" className="btn btn-sm btn-text" onClick={() => setConfirmReset(false)}>
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn btn-sm btn-outlined" onClick={() => setConfirmReset(true)}>
-                <RotateCcw size={14} />
-                Reset Tally
-              </button>
-            ))}
+          {status.missedCount > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outlined choice-chip"
+              style={{ whiteSpace: 'nowrap' }}
+              onClick={() => setConfirmReset(true)}
+            >
+              <RotateCcw size={16} />
+              Reset Tally
+            </button>
+          )}
         </div>
       </div>
       <div className="muted-text" style={{ fontSize: 12 }}>
@@ -141,6 +131,18 @@ export const SetTimesPanel: React.FC<{
           : ''}
         .
       </div>
+      {confirmReset && (
+        <ConfirmDialog
+          title={`Reset missed tally for ${routineName}?`}
+          body={`The count of ${status.missedCount} goes back to 0. Your logs stay; slots missed from now on are counted again.`}
+          confirmLabel="Reset Tally"
+          onConfirm={() => {
+            onResetTally();
+            setConfirmReset(false);
+          }}
+          onCancel={() => setConfirmReset(false)}
+        />
+      )}
     </div>
   );
 };

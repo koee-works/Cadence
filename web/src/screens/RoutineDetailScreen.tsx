@@ -228,6 +228,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
             status={item.setTimesStatus}
             nowMillis={uiState.nowMillis}
             use24Hour={uiState.settings.use24HourFormat}
+            routineName={routine.name}
             onResetTally={() => actions.resetSetTimesTally(routine.id)}
           />
         )}
@@ -304,6 +305,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
         shared={(uiState.activeProfile?.memberUids.length ?? 0) > 1}
         nowMillis={uiState.nowMillis}
         use24Hour={uiState.settings.use24HourFormat}
+        onLogNow={() => actions.logRoutine(routine.id)}
       />
 
       {/* History */}

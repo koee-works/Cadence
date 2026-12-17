@@ -104,7 +104,7 @@ export const ScheduleSuggestionCards: React.FC<{
               <div className="col-gap-8">
                 <span style={{ fontSize: 14 }}>
                   {t.lead}
-                  <strong>{t.value}</strong>
+                  <strong style={{ fontWeight: 600 }}>{t.value}</strong>
                   {t.rest}
                 </span>
                 <span className="muted-text" style={{ fontSize: 12 }}>
@@ -113,10 +113,10 @@ export const ScheduleSuggestionCards: React.FC<{
               </div>
             </div>
             <div className="row-gap-8" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn-sm btn-text" onClick={() => onDismiss(s)}>
-                Not Now
+              <button type="button" className="btn btn-sm btn-text choice-chip" onClick={() => onDismiss(s)}>
+                Hide for 30 Days
               </button>
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => onApply(s)}>
+              <button type="button" className="btn btn-sm btn-primary choice-chip" onClick={() => onApply(s)}>
                 {t.button}
               </button>
             </div>
