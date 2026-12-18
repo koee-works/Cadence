@@ -342,7 +342,6 @@ fun RoutineTimerCard(
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
-                            itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (item.effectiveDueMillis != null) {
                                 val overdue = item.effectiveDueMillis < nowMillis
