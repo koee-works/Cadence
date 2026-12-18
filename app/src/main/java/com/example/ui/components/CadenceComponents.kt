@@ -77,6 +77,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -279,7 +281,11 @@ fun RoutineTimerCard(
             .fillMaxWidth()
             .animateContentSize(animationSpec = LocalCadenceMotion.current.medium())
             .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onToggleExpand)
+            .clickable(
+                onClickLabel = if (expanded) "Collapse ${routine.name}" else "Expand ${routine.name}",
+                onClick = onToggleExpand,
+            )
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
             .testTag("routine_card_${routine.id}"),
         color = cardContainerColor,
         shape = MaterialTheme.shapes.large,
@@ -292,16 +298,17 @@ fun RoutineTimerCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (expanded) 12.dp else 8.dp),
             ) {
                 CadenceArcProgressRing(
                     progress = if (item.effectiveDueMillis != null) item.progressFraction else 0f,
                     accentColor = ringColor,
-                    size = 56.dp,
-                    strokeWidth = 5.dp,
+                    // Collapsed cards give the ring's width back to the name and countdown.
+                    size = if (expanded) 56.dp else 48.dp,
+                    strokeWidth = if (expanded) 5.dp else 4.dp,
                 ) {
                     Surface(
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(if (expanded) 40.dp else 34.dp),
                         shape = CircleShape,
                         color = accent.copy(alpha = 0.16f),
                     ) {
@@ -310,96 +317,93 @@ fun RoutineTimerCard(
                                 imageVector = RoutineIcons.resolve(routine.iconKey),
                                 contentDescription = routine.name,
                                 tint = accent,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(if (expanded) 20.dp else 18.dp),
                             )
                         }
                     }
                 }
 
+                val missed = item.setTimesStatus?.missedCount ?: 0
+
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+                    if (!expanded) {
+                        // Collapsed: the name gets the whole line, and everything else sits
+                        // on one line of whole pieces that wrap as units, never mid-word.
                         Text(
                             text = routine.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (item.todayCount > 0) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            ) {
-                                Text(
-                                    text = "${item.todayCount}x",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        val missed = item.setTimesStatus?.missedCount ?: 0
-                        if (missed > 0) {
-                            Surface(
-                                shape = CircleShape,
-                                color = LocalCadenceColors.current.overdueContainer,
-                                contentColor = LocalCadenceColors.current.overdueContent,
-                            ) {
-                                Text(
-                                    text = "$missed missed",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    if (!expanded) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             if (item.effectiveDueMillis != null) {
+                                val overdue = item.effectiveDueMillis < nowMillis
+                                val span = TimeFormatters.formatCountdown(
+                                    dueAtMillis = item.effectiveDueMillis,
+                                    nowMillis = nowMillis,
+                                    showSeconds = showSeconds,
+                                ).removePrefix("Overdue ")
+                                val countdownColor = if (item.urgency == RoutineUrgency.OVERDUE) {
+                                    extended.overdueContent
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
                                 Text(
-                                    text = TimeFormatters.formatCountdown(
-                                        dueAtMillis = item.effectiveDueMillis,
-                                        nowMillis = nowMillis,
-                                        showSeconds = showSeconds,
-                                    ),
+                                    text = if (overdue) "Overdue $span" else "In $span",
                                     fontFamily = MonoFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = if (item.urgency == RoutineUrgency.OVERDUE) {
-                                        extended.overdueContent
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
+                                    fontSize = 14.sp,
+                                    color = countdownColor,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
-                                Text(
-                                    text = "• ${TimeFormatters.formatClockTime(item.effectiveDueMillis, use24Hour)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                CardMetaText("Due ${TimeFormatters.formatClockTime(item.effectiveDueMillis, use24Hour)}")
                             } else {
                                 UrgencyPill(urgency = item.urgency, ruleType = routine.ruleType)
                                 if (routine.ruleType == ScheduleRuleType.AFTER_COMPLETION ||
                                     routine.ruleType == ScheduleRuleType.DAILY_LOOP
                                 ) {
-                                    Text(
-                                        text = TimeFormatters.formatDurationMinutes(routine.intervalMinutes),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    CardMetaText(TimeFormatters.formatDurationMinutes(routine.intervalMinutes))
                                 }
+                            }
+                            if (item.todayCount > 0) CardCountPill("${item.todayCount}× today")
+                            if (missed > 0) {
+                                CardCountPill(
+                                    text = "$missed missed",
+                                    container = extended.overdueContainer,
+                                    content = extended.overdueContent,
+                                )
                             }
                         }
                     } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = routine.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (item.todayCount > 0) CardCountPill("${item.todayCount}× today")
+                            if (missed > 0) {
+                                CardCountPill(
+                                    text = "$missed missed",
+                                    container = extended.overdueContainer,
+                                    content = extended.overdueContent,
+                                )
+                            }
+                        }
                         Text(
                             text = describeRuleSummary(item, use24Hour),
                             style = MaterialTheme.typography.bodySmall,
@@ -472,13 +476,25 @@ fun RoutineTimerCard(
                     }
                 }
 
-                IconButton(
-                    onClick = onToggleExpand,
-                    modifier = Modifier.testTag("expand_card_btn_${routine.id}"),
-                ) {
+                if (expanded) {
+                    IconButton(
+                        onClick = onToggleExpand,
+                        modifier = Modifier.testTag("expand_card_btn_${routine.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ExpandLess,
+                            contentDescription = "Collapse card",
+                        )
+                    }
+                } else {
+                    // The whole card is the expand target, so this is a hint, not a second button.
                     Icon(
-                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = if (expanded) "Collapse card" else "Expand card",
+                        imageVector = Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .testTag("expand_card_btn_${routine.id}"),
                     )
                 }
             }
@@ -1365,5 +1381,36 @@ fun CategorizedIconPicker(
                 }
             }
         }
+    }
+}
+
+
+/** One unbreakable piece of secondary text on a collapsed card. */
+@Composable
+private fun CardMetaText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+    )
+}
+
+/** Small tonal pill for "2× today" and "3 missed". */
+@Composable
+private fun CardCountPill(
+    text: String,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    content: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Surface(shape = CircleShape, color = container, contentColor = content) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
     }
 }
