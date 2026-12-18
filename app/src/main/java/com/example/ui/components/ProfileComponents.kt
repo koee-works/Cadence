@@ -264,7 +264,7 @@ fun ProfileQuickSwitcherStrip(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfileManagerBottomSheet(
     profiles: List<ProfileSummaryUi>,
@@ -446,6 +446,7 @@ fun ProfileManagerBottomSheet(
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
                                     )
                                     if (profile.isShared) {
                                         Surface(
@@ -471,29 +472,41 @@ fun ProfileManagerBottomSheet(
                                             }
                                         }
                                     }
+                                }
+                                // Status and counts wrap as whole pieces under the name, so the
+                                // Active pill never gets squeezed beside it.
+                                FlowRow(
+                                    modifier = Modifier.padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
                                     if (selected) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = accent,
-                                        ) {
+                                        Surface(shape = CircleShape, color = accent) {
                                             Text(
                                                 text = "Active",
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 color = extended.heroContent,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                             )
                                         }
                                     }
+                                    val meta = buildList {
+                                        add("${summary.routineCount} routine${if (summary.routineCount == 1) "" else "s"}")
+                                        add("${summary.activeTimerCount} running")
+                                        if (profile.isShared) add("Shared")
+                                    }
+                                    meta.forEach { piece ->
+                                        Text(
+                                            text = piece,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
                                 }
-                                Text(
-                                    text = buildString {
-                                        append("${summary.routineCount} routine${if (summary.routineCount == 1) "" else "s"}")
-                                        append(" • ${summary.activeTimerCount} active")
-                                        if (profile.isShared) append(" • Shared")
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                             }
 
                             IconButton(
