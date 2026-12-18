@@ -58,6 +58,7 @@ import {
   applyResetSetTimesTally,
   applySuggestion,
   applyDismissSuggestion,
+  applyShowSuggestionsAgain,
   refreshSetTimesDue,
   applyUpdateLogEntry,
   applyUpdateProfile,
@@ -142,6 +143,7 @@ interface CadenceStoreActions {
   resetSetTimesTally: (routineId: number) => void;
   applySuggestion: (routineId: number, suggestion: TimeSuggestion) => void;
   dismissSuggestion: (key: string) => void;
+  showSuggestionsAgain: (keys: string[]) => void;
   saveRoutine: (input: SaveRoutineInput) => number;
   toggleRoutineActive: (routineId: number, active: boolean) => void;
   deleteRoutine: (routineId: number) => void;
@@ -636,6 +638,9 @@ export const CadenceProvider: React.FC<{
         commitDb((prev) => applySuggestion(prev, routineId, suggestion, Date.now()));
         showBanner(`Changed to ${suggestionTarget(suggestion, dbRef.current.settings.use24HourFormat)}`);
         scheduleAutoSync();
+      },
+      showSuggestionsAgain: (keys) => {
+        commitDb((prev) => applyShowSuggestionsAgain(prev, keys));
       },
       dismissSuggestion: (key) => {
         commitDb((prev) => applyDismissSuggestion(prev, key, Date.now()));

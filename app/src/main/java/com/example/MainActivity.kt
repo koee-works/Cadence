@@ -431,6 +431,7 @@ fun CadenceApp(
                                 onResetSetTimesTally = viewModel::resetSetTimesTally,
                                 onApplySuggestion = viewModel::applySuggestion,
                                 onDismissSuggestion = viewModel::dismissSuggestion,
+                                onShowSuggestionsAgain = viewModel::showSuggestionsAgain,
                                 onSnoozeRoutine = { id -> viewModel.snoozeRoutine(id) },
                                 onToggleActive = viewModel::toggleRoutineActive,
                                 onDeleteRoutine = viewModel::deleteRoutine,

@@ -277,12 +277,12 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
         )}
       </div>
 
-      {/* Suggestions show to the profile's owner only (docs/insights.md). */}
+      {/* Suggestions show to the profile's owner only (docs/insights.md); others see why. */}
       {(() => {
         const profile = uiState.activeProfile;
         const shared = (profile?.memberUids.length ?? 0) > 1;
         const isOwner = !shared || (profile?.ownerUid != null && profile.ownerUid === uiState.currentUserUid);
-        return isOwner ? (
+        return (
           <ScheduleSuggestionCards
             routine={routine}
             logs={routineLogs}
@@ -292,10 +292,12 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
             scheduleEditedAtMillis={uiState.settings.scheduleEditedAt?.[routine.syncUuid] ?? null}
             nowMillis={uiState.nowMillis}
             use24Hour={uiState.settings.use24HourFormat}
+            isOwner={isOwner}
             onApply={(s) => actions.applySuggestion(routine.id, s)}
             onDismiss={(s) => actions.dismissSuggestion(s.key)}
+            onShowAgain={(keys) => actions.showSuggestionsAgain(keys)}
           />
-        ) : null;
+        );
       })()}
 
       <RoutineStatsSection

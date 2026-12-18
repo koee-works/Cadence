@@ -2,10 +2,12 @@ package com.example
 
 import com.example.data.local.entity.RoutineEntity
 import com.example.data.local.entity.ScheduleRuleType
+import com.example.domain.engine.SampleUnit
 import com.example.domain.engine.ScheduleSuggestions
 import com.example.domain.engine.SuggestionKind
 import com.example.domain.engine.SetTimesSchedule
 import com.example.domain.engine.TimeSuggestion
+import com.example.domain.engine.TimingStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -154,5 +156,45 @@ class ScheduleSuggestionsTest {
         val logs = loop(20, 7, 0, 240, 23)
         assertTrue(ScheduleSuggestions.suggestForRoutine(routine(), logs, now, scheduleEditedAtMillis = at(2026, 12, 5), zone = zone).isEmpty())
         assertTrue(ScheduleSuggestions.suggestForRoutine(routine(), logs, now, dismissed = mapOf("r2:INTERVAL" to now + 1), zone = zone).isEmpty())
+    }
+
+    // Suggested Timing row: why there's no suggestion (mirrors scheduleSuggestions.test.ts)
+
+    private fun status(
+        r: RoutineEntity,
+        logs: List<Long>,
+        isOwner: Boolean = true,
+        dismissed: Map<String, Long> = emptyMap(),
+        edited: Long? = null,
+    ) = ScheduleSuggestions.timingStatus(r, logs, now, isOwner, dismissed = dismissed, scheduleEditedAtMillis = edited, zone = zone)
+
+    private fun setTimesRoutine(s: SetTimesSchedule) =
+        routine(ScheduleRuleType.SET_TIMES, uuid = "r1").copy(setTimesJson = s.toJson().toString())
+
+    @Test fun timingStatusSuggestionsOrWhatHoldsThemBack() {
+        val logs = loop(20, 7, 0, 240, 23)
+        assertTrue(status(routine(), logs) is TimingStatus.Suggestions)
+        assertEquals(TimingStatus.NoSchedule, status(routine(ScheduleRuleType.MANUAL_ONLY), logs))
+        assertEquals(TimingStatus.Paused, status(routine().copy(isActive = false), logs))
+        assertEquals(TimingStatus.OwnerOnly, status(routine(), logs, isOwner = false))
+        val edited = at(2026, 12, 5)
+        assertEquals(TimingStatus.Cooldown(edited + 14 * 86_400_000L), status(routine(), logs, edited = edited))
+        assertEquals(
+            TimingStatus.Hidden(now + 5, listOf("r2:INTERVAL")),
+            status(routine(), logs, dismissed = mapOf("r2:INTERVAL" to now + 5)),
+        )
+    }
+
+    @Test fun timingStatusCollectingVariesMatches() {
+        // 9 logs over 7 days (the daily wobble shaves the 8th): still collecting
+        assertEquals(TimingStatus.Collecting(9, 7, SampleUnit.LOGS), status(setTimesRoutine(morning), daily(9, 7, 30)))
+        assertEquals(TimingStatus.Collecting(0, 0, SampleUnit.LOGS), status(setTimesRoutine(morning), emptyList()))
+        val scattered = daily(21, 7, 30, listOf(0, -60, 50, -40, 30, -70, 60))
+        assertEquals(TimingStatus.Varies, status(setTimesRoutine(morning), scattered))
+        assertEquals(TimingStatus.Matches, status(setTimesRoutine(morning), daily(21, 7, 55)))
+        assertEquals(TimingStatus.Matches, status(routine(), loop(20, 7, 0, 180, 22)))
+        // Once a day against a 2h interval: every gap is too long to count
+        val onceADay = (0 until 7).map { at(2026, 12, 14 - it, 9) }
+        assertEquals(TimingStatus.Collecting(0, 0, SampleUnit.GAPS), status(routine(interval = 120), onceADay))
     }
 }

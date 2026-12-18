@@ -58,10 +58,17 @@ When a suggestion appears:
   of an interval), rounded to 5 minutes (15 for intervals of 2 hours or more).
 - **Consistency:** the middle 50% of samples fall within 45 minutes (or half the typical interval,
   if longer), so scattered logs don't trigger it.
-- **Not nagging:** "Not now" hides that suggestion for 30 days on that device. A routine whose
+- **Not nagging:** "Hide for 30 Days" hides that suggestion for 30 days on that device. A routine whose
   schedule was changed in the last 14 days gets none: At Set Times knows when on every device;
   other rules know only on the device that made the change. Applying a suggestion doesn't start
   this wait, so a routine's other suggestions stay.
+
+**Suggested Timing row.** When there's nothing to apply, the routine detail still shows a
+Suggested Timing row saying why, so the feature is never invisible: paused; owner only (shared
+profiles); schedule changed recently (and when checking resumes); hidden (with **Show Again**);
+still collecting (progress towards 10 samples over 14 days); timing varies too much; or the
+schedule already matches. On-Demand routines show no row. The engines' `timingStatus` returns
+this, with the same cases on each platform.
 
 These are plain statistics (medians and percentiles), so every suggestion can show its
 evidence. Learned models can come later if the simple version proves too blunt.

@@ -97,6 +97,13 @@ struct RoutineDetailView: View {
                 }
             }
 
+            let timing = store.timingStatus(for: routine)
+            if let text = SuggestedTimingSection.text(for: timing) {
+                SuggestedTimingSection(text: text, timing: timing) { keys in
+                    store.settings.showSuggestionsAgain(keys)
+                }
+            }
+
             ForEach(store.suggestions(for: routine)) { suggestion in
                 Section {
                     ScheduleSuggestionRow(

@@ -782,22 +782,27 @@ final class CadenceStore {
         persistAndNotify()
     }
 
-    /// Suggestions for a routine, for the profile's owner only (docs/insights.md).
-    func suggestions(for routine: RoutineModel) -> [TimeSuggestion] {
-        guard routine.isActive, routine.ruleType != .manualOnly else { return [] }
+    /// The Suggested Timing row: suggestions for the profile's owner (docs/insights.md), or why
+    /// there are none right now.
+    func timingStatus(for routine: RoutineModel) -> TimingStatus {
         let profile = profiles.first { $0.syncUuid == routine.profileSyncUuid }
         let shared = (profile?.memberUidsList.count ?? 0) > 1
-        if shared {
-            guard let owner = profile?.ownerUid, owner == authorProvider()?.uid else { return [] }
-        }
-        return ScheduleSuggestions.suggest(
+        let isOwner = !shared || (profile?.ownerUid != nil && profile?.ownerUid == authorProvider()?.uid)
+        return ScheduleSuggestions.timingStatus(
             for: routine,
             logMillis: logMillis(for: routine.syncUuid),
             nowMillis: nowMillis / 60_000 * 60_000,
+            isOwner: isOwner,
             parentLogMillis: routine.dependsOnSyncUuid.map { logMillis(for: $0) } ?? [],
             dismissed: settings.dismissedSuggestions,
             scheduleEditedAtMillis: settings.scheduleEditedAt[routine.syncUuid]
         )
+    }
+
+    /// Suggestions for a routine, for the profile's owner only (docs/insights.md).
+    func suggestions(for routine: RoutineModel) -> [TimeSuggestion] {
+        if case let .suggestions(list) = timingStatus(for: routine) { return list }
+        return []
     }
 
     /// "Reset tally": stop counting missed slots before now.

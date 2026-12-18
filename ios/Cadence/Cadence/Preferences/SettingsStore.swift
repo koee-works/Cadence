@@ -146,6 +146,12 @@ final class SettingsStore {
         scheduleEditedAt = kept
     }
 
+    /// "Show Again": bring back suggestions hidden with "Hide for 30 Days".
+    func showSuggestionsAgain(_ keys: [String]) {
+        let drop = Set(keys)
+        dismissedSuggestions = dismissedSuggestions.filter { !drop.contains($0.key) }
+    }
+
     /// "Not now" on a schedule suggestion. Drops expired entries.
     func dismissSuggestion(_ key: String, untilMillis: Int64, nowMillis: Int64 = TimeFormatters.nowMillis) {
         var kept = dismissedSuggestions.filter { $0.value > nowMillis }

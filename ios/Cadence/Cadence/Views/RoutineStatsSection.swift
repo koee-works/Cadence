@@ -256,3 +256,58 @@ struct ScheduleSuggestionRow: View {
         .padding(.vertical, 4)
     }
 }
+
+
+/// The Suggested Timing row when there's nothing to apply: why, and Show Again for hidden ones.
+/// Copy mirrors the web and Android rows.
+struct SuggestedTimingSection: View {
+    let text: String
+    let timing: TimingStatus
+    let onShowAgain: ([String]) -> Void
+
+    static func text(for status: TimingStatus) -> String? {
+        let date: (Int64) -> String = { millis in
+            Date(timeIntervalSince1970: Double(millis) / 1000).formatted(.dateTime.month(.abbreviated).day())
+        }
+        switch status {
+        case .suggestions, .noSchedule:
+            return nil
+        case .paused:
+            return "Resume this routine to get suggested timing."
+        case .ownerOnly:
+            return "On a shared profile, suggested timing shows to the profile's owner only."
+        case let .cooldown(until):
+            return "You changed the schedule recently. Cadence will look at your logs again from \(date(until))."
+        case let .hidden(until, _):
+            return "You hid the suggestion until \(date(until))."
+        case let .collecting(samples, spanDays, unit):
+            let what: String
+            switch unit {
+            case .logs: what = "logs"
+            case .gaps: what = "gaps between logs"
+            case .days: what = "days logged"
+            case .chains: what = "logs after its prerequisite"
+            }
+            let gapNote = unit == .gaps ? " Gaps longer than 2.5× the interval, like overnight, don’t count." : ""
+            return "Cadence needs \(ScheduleSuggestions.minMatchedLogs) \(what) over \(ScheduleSuggestions.minSpanDays) days to suggest a better time. "
+                + "So far: \(samples), over \(spanDays) \(spanDays == 1 ? "day" : "days").\(gapNote)"
+        case .varies:
+            return "Your timing varies too much to suggest one time yet. Cadence keeps checking as you log."
+        case .matches:
+            return "Your schedule already matches when you log this. Nothing to change."
+        }
+    }
+
+    var body: some View {
+        Section {
+            Text(text)
+            if case let .hidden(_, keys) = timing {
+                Button("Show Again") { onShowAgain(keys) }
+            }
+        } header: {
+            Label("Suggested Timing", systemImage: "sparkles")
+        } footer: {
+            Text("Looks at your logs from the last \(ScheduleSuggestions.lookbackDays) days.")
+        }
+    }
+}

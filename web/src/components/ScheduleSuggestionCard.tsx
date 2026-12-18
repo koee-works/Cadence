@@ -1,6 +1,13 @@
 import React, { useMemo } from 'react';
 import { Sparkles } from 'lucide-react';
-import { TimeSuggestion, suggestForRoutine } from '../engine/scheduleSuggestions';
+import {
+  MIN_MATCHED_LOGS,
+  MIN_SPAN_DAYS,
+  SUGGESTION_LOOKBACK_DAYS,
+  TimeSuggestion,
+  TimingStatus,
+  timingStatus,
+} from '../engine/scheduleSuggestions';
 import { EventLog, Routine } from '../models/types';
 import { formatDurationMinutes, formatMinuteOfDay } from '../utils/timeFormatters';
 
@@ -57,7 +64,40 @@ export function suggestionText(
   }
 }
 
-/** Smart schedule suggestions for a routine, with their evidence. */
+const shortDate = (millis: number) =>
+  new Date(millis).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+/** What the Suggested Timing row says when there's no suggestion to show. */
+export function timingStatusText(status: TimingStatus): string | null {
+  switch (status.kind) {
+    case 'suggestions':
+    case 'noSchedule':
+      return null;
+    case 'paused':
+      return 'Resume this routine to get suggested timing.';
+    case 'ownerOnly':
+      return "On a shared profile, suggested timing shows to the profile's owner only.";
+    case 'cooldown':
+      return `You changed the schedule recently. Cadence will look at your logs again from ${shortDate(status.untilMillis)}.`;
+    case 'hidden':
+      return `You hid the suggestion until ${shortDate(status.untilMillis)}.`;
+    case 'collecting': {
+      const what = { logs: 'logs', gaps: 'gaps between logs', days: 'days logged', chains: 'logs after its prerequisite' }[status.unit];
+      const days = status.spanDays === 1 ? 'day' : 'days';
+      const gapNote = status.unit === 'gaps' ? ' Gaps longer than 2.5× the interval, like overnight, don’t count.' : '';
+      return `Cadence needs ${MIN_MATCHED_LOGS} ${what} over ${MIN_SPAN_DAYS} days to suggest a better time. So far: ${status.samples}, over ${status.spanDays} ${days}.${gapNote}`;
+    }
+    case 'varies':
+      return 'Your timing varies too much to suggest one time yet. Cadence keeps checking as you log.';
+    case 'matches':
+      return 'Your schedule already matches when you log this. Nothing to change.';
+  }
+}
+
+/**
+ * Suggested Timing for a routine: suggestion cards with their evidence, or one row that
+ * says why there's nothing to suggest right now. On-Demand routines show nothing.
+ */
 export const ScheduleSuggestionCards: React.FC<{
   routine: Routine;
   logs: EventLog[];
@@ -67,29 +107,54 @@ export const ScheduleSuggestionCards: React.FC<{
   scheduleEditedAtMillis: number | null;
   nowMillis: number;
   use24Hour: boolean;
+  isOwner: boolean;
   onApply: (s: TimeSuggestion) => void;
   onDismiss: (s: TimeSuggestion) => void;
-}> = ({ routine, logs, parentLogs, parentName, dismissed, scheduleEditedAtMillis, nowMillis, use24Hour, onApply, onDismiss }) => {
+  onShowAgain: (keys: string[]) => void;
+}> = ({ routine, logs, parentLogs, parentName, dismissed, scheduleEditedAtMillis, nowMillis, use24Hour, isOwner, onApply, onDismiss, onShowAgain }) => {
   const minute = Math.floor(nowMillis / 60_000);
-  const suggestions = useMemo(
+  const status = useMemo(
     () =>
-      routine.isActive
-        ? suggestForRoutine({
-            routine,
-            logMillis: logs.map((l) => l.loggedAtMillis),
-            parentLogMillis: parentLogs.map((l) => l.loggedAtMillis),
-            nowMillis: minute * 60_000,
-            dismissed,
-            scheduleEditedAtMillis,
-          })
-        : [],
-    [routine, logs, parentLogs, dismissed, scheduleEditedAtMillis, minute],
+      timingStatus(
+        {
+          routine,
+          logMillis: logs.map((l) => l.loggedAtMillis),
+          parentLogMillis: parentLogs.map((l) => l.loggedAtMillis),
+          nowMillis: minute * 60_000,
+          dismissed,
+          scheduleEditedAtMillis,
+        },
+        { isOwner, isActive: routine.isActive },
+      ),
+    [routine, logs, parentLogs, dismissed, scheduleEditedAtMillis, minute, isOwner],
   );
-  if (suggestions.length === 0) return null;
+  if (status.kind === 'noSchedule') return null;
+
+  if (status.kind !== 'suggestions') {
+    return (
+      <div className="card col-gap-8" style={{ padding: 16 }} role="region" aria-label="Suggested timing">
+        <div className="row-gap-8">
+          <Sparkles size={18} color="var(--on-surface-variant)" style={{ flex: 'none' }} />
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Suggested Timing</span>
+        </div>
+        <span style={{ fontSize: 14 }}>{timingStatusText(status)}</span>
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <span className="muted-text" style={{ fontSize: 12 }}>
+            Looks at your logs from the last {SUGGESTION_LOOKBACK_DAYS} days.
+          </span>
+          {status.kind === 'hidden' && (
+            <button type="button" className="btn btn-sm btn-tonal choice-chip" onClick={() => onShowAgain(status.keys)}>
+              Show Again
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
-      {suggestions.map((s) => {
+      {status.suggestions.map((s) => {
         const t = suggestionText(s, use24Hour, parentName);
         return (
           <div
