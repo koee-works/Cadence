@@ -95,6 +95,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
       <div
         role="button"
         tabIndex={0}
+        aria-expanded={expanded}
         onClick={onToggleExpand}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -105,7 +106,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 14,
+          gap: 12,
           cursor: 'pointer',
           textAlign: 'left',
         }}
@@ -114,46 +115,25 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
           progress={progressFraction}
           colorArgb={routine.colorArgb}
           iconKey={routine.iconKey}
-          size={56}
-          strokeWidth={5}
+          size={expanded ? 56 : 48}
+          strokeWidth={expanded ? 5 : 4}
           isPaused={isPaused}
           isWaiting={isWaiting}
         />
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="row-gap-8" style={{ flexWrap: 'wrap' }}>
-            <span
-              className="font-display"
-              style={{
-                fontSize: 17,
-                fontWeight: 700,
-                color: 'var(--on-surface)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {routine.name}
-            </span>
-            {todayCount > 0 && (
-              <span
-                className="count-badge"
-                style={{
-                  background: argbWithAlpha(routine.colorArgb, 0.14),
-                  color: argbToCssHex(routine.colorArgb),
-                }}
-              >
-                {todayCount}x
-              </span>
-            )}
-            {(item.setTimesStatus?.missedCount ?? 0) > 0 && (
-              <span
-                className="count-badge"
-                style={{ background: 'var(--overdue-bg)', color: 'var(--overdue-fg)' }}
-                title="Missed slots since the tally was last reset"
-              >
-                {item.setTimesStatus!.missedCount} missed
-              </span>
-            )}
+          <div
+            className="font-display"
+            style={{
+              fontSize: 17,
+              fontWeight: 600,
+              color: 'var(--on-surface)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {routine.name}
           </div>
 
           <div
@@ -167,23 +147,26 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
           >
             {effectiveDueMillis != null && routine.isActive ? (
               <>
-                <span
-                  className="font-mono"
-                  style={{
-                    fontSize: 14,
-                    fontWeight: 700,
-                    color:
-                      urgency === 'OVERDUE'
-                        ? 'var(--overdue-fg)'
-                        : urgency === 'DUE_SOON'
-                          ? 'var(--due-soon-fg)'
-                          : 'var(--primary)',
-                  }}
-                >
-                  {formatCountdown(effectiveDueMillis, nowMillis, showSeconds)}
-                </span>
-                <span className="muted-text">
-                  • Due {formatClockTime(effectiveDueMillis, use24Hour)}
+                {(() => {
+                  const overdue = effectiveDueMillis < nowMillis;
+                  const span = formatCountdown(effectiveDueMillis, nowMillis, showSeconds).replace(/^Overdue /, '');
+                  const color =
+                    urgency === 'OVERDUE'
+                      ? 'var(--overdue-fg)'
+                      : urgency === 'DUE_SOON'
+                        ? 'var(--due-soon-fg)'
+                        : 'var(--primary)';
+                  // Label and time are separate unbreakable pieces, so a narrow card wraps
+                  // between them instead of through them.
+                  return (
+                    <span className="font-mono" style={{ fontSize: 14, fontWeight: 700, color, display: 'contents' }}>
+                      <span style={{ whiteSpace: 'nowrap' }}>{overdue ? 'Overdue' : 'In'}</span>
+                      <span style={{ whiteSpace: 'nowrap' }}>{span}</span>
+                    </span>
+                  );
+                })()}
+                <span className="muted-text" style={{ whiteSpace: 'nowrap' }}>
+                  Due {formatClockTime(effectiveDueMillis, use24Hour)}
                 </span>
               </>
             ) : (
@@ -192,27 +175,47 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
                 <span className="muted-text">{ruleSubtitle}</span>
               </>
             )}
+            {todayCount > 0 && (
+              <span
+                className="count-badge"
+                style={{
+                  background: argbWithAlpha(routine.colorArgb, 0.14),
+                  color: argbToCssHex(routine.colorArgb),
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {todayCount}× today
+              </span>
+            )}
+            {(item.setTimesStatus?.missedCount ?? 0) > 0 && (
+              <span
+                className="count-badge"
+                style={{ background: 'var(--overdue-bg)', color: 'var(--overdue-fg)', whiteSpace: 'nowrap' }}
+                title="Missed slots since the tally was last reset"
+              >
+                {item.setTimesStatus!.missedCount} missed
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="row-gap-8" style={{ flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+        <div className="row-gap-8" style={{ flexShrink: 0 }}>
           <button
             type="button"
             className="icon-btn icon-btn-tonal"
-            onClick={onQuickLog}
+            onClick={(e) => {
+              e.stopPropagation();
+              onQuickLog();
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
             aria-label={`Log ${routine.name}`}
             title={`Log ${routine.name}`}
           >
             <Check size={20} />
           </button>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onToggleExpand}
-            aria-label={expanded ? `Collapse ${routine.name}` : `Expand ${routine.name}`}
-          >
+<span aria-hidden="true" style={{ display: 'inline-flex', color: 'var(--on-surface-variant)' }}>
             {expanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-          </button>
+          </span>
         </div>
       </div>
 
