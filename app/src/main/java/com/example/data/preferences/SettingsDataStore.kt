@@ -232,6 +232,15 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    /** "Show Again": bring back suggestions hidden with "Hide for 30 Days". */
+    suspend fun showSuggestionsAgain(keys: Collection<String>) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.DISMISSED_SUGGESTIONS] = prefs[Keys.DISMISSED_SUGGESTIONS].orEmpty()
+                .filterNot { it.substringBeforeLast('|') in keys }
+                .toSet()
+        }
+    }
+
     /** "Not now" on a schedule suggestion, until [untilMillis]. Drops expired entries. */
     suspend fun dismissSuggestion(key: String, untilMillis: Long, nowMillis: Long = System.currentTimeMillis()) {
         context.dataStore.edit { prefs ->

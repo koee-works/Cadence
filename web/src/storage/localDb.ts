@@ -542,6 +542,13 @@ function withScheduleEdited(settings: UserSettings, syncUuid: string, nowMillis:
 }
 
 /** "Not now": hides a suggestion on this device for DISMISS_DAYS. */
+/** "Show Again": bring back suggestions hidden with "Hide for 30 Days". */
+export function applyShowSuggestionsAgain(state: CadenceDatabaseState, keys: string[]): CadenceDatabaseState {
+  const drop = new Set(keys);
+  const kept = Object.fromEntries(Object.entries(state.settings.dismissedSuggestions ?? {}).filter(([k]) => !drop.has(k)));
+  return { ...state, settings: { ...state.settings, dismissedSuggestions: kept } };
+}
+
 export function applyDismissSuggestion(
   state: CadenceDatabaseState,
   key: string,

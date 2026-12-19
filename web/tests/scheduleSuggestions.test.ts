@@ -2,7 +2,7 @@ process.env.TZ = 'America/New_York';
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SuggestionRoutine, applyTimeSuggestion, suggestForRoutine, suggestSetTimes } from '../src/engine/scheduleSuggestions';
+import { SuggestionRoutine, applyTimeSuggestion, suggestForRoutine, suggestSetTimes, timingStatus } from '../src/engine/scheduleSuggestions';
 import { SetTimesConfig, defaultSetTimesSchedule } from '../src/engine/setTimesSchedule';
 
 // Mirrored by ScheduleSuggestionsTest.kt. Keep the cases in step.
@@ -146,4 +146,38 @@ test("waits 14 days after this device changed the schedule, and honors Not now",
   const logs = loop(20, 7, 0, 240, 23);
   assert.deepEqual(suggestForRoutine({ routine: routine({}), logMillis: logs, nowMillis: NOW, scheduleEditedAtMillis: at(2026, 12, 5) }), []);
   assert.deepEqual(suggestForRoutine({ routine: routine({}), logMillis: logs, nowMillis: NOW, dismissed: { 'r2:INTERVAL': NOW + 1 } }), []);
+});
+
+// ---------------------------------------------------------------------------------------
+// Suggested Timing row: why there's no suggestion
+
+const me = { isOwner: true, isActive: true };
+const setTimesRoutine = (s: SetTimesConfig) => routine({ syncUuid: 'r1', ruleType: 'SET_TIMES', setTimes: s });
+
+test('timing status: suggestions, or who and what holds them back', () => {
+  const logs = loop(20, 7, 0, 240, 23);
+  const input = { routine: routine({}), logMillis: logs, nowMillis: NOW };
+  const ok = timingStatus(input, me);
+  assert.equal(ok.kind, 'suggestions');
+  assert.deepEqual(timingStatus({ ...input, routine: routine({ ruleType: 'MANUAL_ONLY' }) }, me), { kind: 'noSchedule' });
+  assert.deepEqual(timingStatus(input, { isOwner: true, isActive: false }), { kind: 'paused' });
+  assert.deepEqual(timingStatus(input, { isOwner: false, isActive: true }), { kind: 'ownerOnly' });
+  const edited = at(2026, 12, 5);
+  assert.deepEqual(timingStatus({ ...input, scheduleEditedAtMillis: edited }, me), { kind: 'cooldown', untilMillis: edited + 14 * 86_400_000 });
+  assert.deepEqual(timingStatus({ ...input, dismissed: { 'r2:INTERVAL': NOW + 5 } }, me), { kind: 'hidden', untilMillis: NOW + 5, keys: ['r2:INTERVAL'] });
+});
+
+test('timing status: collecting, varies, matches', () => {
+  // 9 logs over 7 days (the daily wobble shaves the 8th): still collecting
+  assert.deepEqual(timingStatus({ routine: setTimesRoutine(morning()), logMillis: daily(9, 7, 30), nowMillis: NOW }, me), { kind: 'collecting', samples: 9, spanDays: 7, unit: 'logs' });
+  // No logs at all
+  assert.deepEqual(timingStatus({ routine: setTimesRoutine(morning()), logMillis: [], nowMillis: NOW }, me), { kind: 'collecting', samples: 0, spanDays: 0, unit: 'logs' });
+  const scattered = daily(21, 7, 30, [0, -60, 50, -40, 30, -70, 60]);
+  assert.deepEqual(timingStatus({ routine: setTimesRoutine(morning()), logMillis: scattered, nowMillis: NOW }, me), { kind: 'varies' });
+  assert.deepEqual(timingStatus({ routine: setTimesRoutine(morning()), logMillis: daily(21, 7, 55), nowMillis: NOW }, me), { kind: 'matches' });
+  // A kept 3h interval
+  assert.deepEqual(timingStatus({ routine: routine({}), logMillis: loop(20, 7, 0, 180, 22), nowMillis: NOW }, me), { kind: 'matches' });
+  // Once a day against a 2h interval: every gap is too long to count
+  const onceADay = Array.from({ length: 7 }, (_, i) => at(2026, 12, 14 - i, 9));
+  assert.deepEqual(timingStatus({ routine: routine({ intervalMinutes: 120 }), logMillis: onceADay, nowMillis: NOW }, me), { kind: 'collecting', samples: 0, spanDays: 0, unit: 'gaps' });
 });

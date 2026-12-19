@@ -62,9 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.engine.setTimesSchedule
 import com.example.domain.engine.ScheduleSuggestions
+import com.example.domain.engine.TimingStatus
 import com.example.domain.engine.TimeSuggestion
 import com.example.ui.components.RoutineStatsCard
 import com.example.ui.components.ScheduleSuggestionCard
+import com.example.ui.components.SuggestedTimingStatusCard
 import com.example.ui.components.SetTimesPanel
 import com.example.R
 import com.example.data.local.entity.AlertQuality
@@ -98,6 +100,7 @@ fun RoutineDetailScreen(
     onResetSetTimesTally: (Long) -> Unit = {},
     onApplySuggestion: (Long, TimeSuggestion) -> Unit = { _, _ -> },
     onDismissSuggestion: (String) -> Unit = {},
+    onShowSuggestionsAgain: (List<String>) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val item = uiState.routines.firstOrNull { it.routine.id == routineId }
@@ -116,20 +119,20 @@ fun RoutineDetailScreen(
     val isShared = (profile?.memberUidsList()?.size ?: 0) > 1
     val isOwner = !isShared || (profile?.ownerUid != null && profile.ownerUid == uiState.currentUserUid)
     val suggestionRoutine = item?.routine
-    val suggestions = remember(suggestionRoutine, routineLogs, parentLogs, uiState.settings.dismissedSuggestions, uiState.settings.scheduleEditedAt, isOwner, minute) {
-        if (!isOwner || suggestionRoutine == null || !suggestionRoutine.isActive) {
-            emptyList()
-        } else {
-            ScheduleSuggestions.suggestForRoutine(
-                routine = suggestionRoutine,
+    val timing = remember(suggestionRoutine, routineLogs, parentLogs, uiState.settings.dismissedSuggestions, uiState.settings.scheduleEditedAt, isOwner, minute) {
+        suggestionRoutine?.let { r ->
+            ScheduleSuggestions.timingStatus(
+                routine = r,
                 logMillis = routineLogs.map { it.loggedAtMillis },
                 nowMillis = minute * 60_000L,
+                isOwner = isOwner,
                 parentLogMillis = parentLogs.map { it.loggedAtMillis },
                 dismissed = uiState.settings.dismissedSuggestions,
-                scheduleEditedAtMillis = uiState.settings.scheduleEditedAt[suggestionRoutine.syncUuid],
+                scheduleEditedAtMillis = uiState.settings.scheduleEditedAt[r.syncUuid],
             )
         }
     }
+    val suggestions = (timing as? TimingStatus.Suggestions)?.suggestions.orEmpty()
     var showNoteDialog by remember { mutableStateOf(false) }
     var editingLog by remember { mutableStateOf<EventLogEntity?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -307,6 +310,12 @@ fun RoutineDetailScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    if (timing != null && timing !is TimingStatus.Suggestions && timing != TimingStatus.NoSchedule) {
+                        item(key = "suggested_timing") {
+                            SuggestedTimingStatusCard(status = timing, onShowAgain = onShowSuggestionsAgain)
                         }
                     }
 

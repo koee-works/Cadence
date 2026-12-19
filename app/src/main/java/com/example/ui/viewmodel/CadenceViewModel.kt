@@ -587,6 +587,10 @@ class CadenceViewModel(
         }
     }
 
+    fun showSuggestionsAgain(keys: List<String>) {
+        viewModelScope.launch { settingsDataStore.showSuggestionsAgain(keys) }
+    }
+
     fun dismissSuggestion(key: String) {
         viewModelScope.launch {
             settingsDataStore.dismissSuggestion(key, System.currentTimeMillis() + ScheduleSuggestions.DISMISS_DAYS * 86_400_000L)
