@@ -137,7 +137,7 @@ export const ScheduleSuggestionCards: React.FC<{
           <Sparkles size={18} color="var(--on-surface-variant)" style={{ flex: 'none' }} />
           <span style={{ fontSize: 14, fontWeight: 600 }}>Suggested Timing</span>
         </div>
-        <span style={{ fontSize: 14 }}>{timingStatusText(status)}</span>
+        <span style={{ fontSize: 14, maxWidth: '70ch' }}>{timingStatusText(status)}</span>
         <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
           <span className="muted-text" style={{ fontSize: 12 }}>
             Looks at your logs from the last {SUGGESTION_LOOKBACK_DAYS} days.
