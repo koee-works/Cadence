@@ -139,7 +139,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
           <div
             style={{
               display: 'flex',
-              alignItems: 'center',
+              alignItems: 'baseline',
               gap: 8,
               flexWrap: 'wrap',
               marginTop: 4,

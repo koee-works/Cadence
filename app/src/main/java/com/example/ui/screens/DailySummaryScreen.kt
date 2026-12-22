@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.EventLogEntity
 import com.example.ui.components.ActiveProfileChip
@@ -171,9 +172,11 @@ fun DailySummaryScreen(
                 val otherDue = uiState.profiles
                     .filter { it.profile.id != uiState.activeProfile?.id }
                     .sumOf { it.dueCount }
+                // Title row: the date gets the full width (minus Share), so it never wraps
+                // letter by letter beside the profile and Today controls.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -185,51 +188,56 @@ fun DailySummaryScreen(
                         Text(
                             text = dayLabel,
                             style = MaterialTheme.typography.headlineLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ActiveProfileChip(
-                            activeProfile = uiState.activeProfile,
-                            otherProfilesDueCount = otherDue,
-                            onClick = onOpenProfileManager,
-                        )
-                        if (!isToday) {
-                            AssistChip(
-                                onClick = { onChangeDayOffset(0) },
-                                label = { Text("Today") },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Rounded.Today,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                },
-                                modifier = Modifier.testTag("jump_today_chip"),
+                    FilledTonalIconButton(
+                        onClick = {
+                            val summaryText = TimeFormatters.buildShareSummaryText(
+                                dayLabel = dayLabel,
+                                logs = uiState.dayLogs,
+                                tagsById = tagsById,
+                                use24Hour = uiState.settings.use24HourFormat,
                             )
-                        }
-                        FilledTonalIconButton(
-                            onClick = {
-                                val summaryText = TimeFormatters.buildShareSummaryText(
-                                    dayLabel = dayLabel,
-                                    logs = uiState.dayLogs,
-                                    tagsById = tagsById,
-                                    use24Hour = uiState.settings.use24HourFormat,
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Cadence Summary — $dayLabel")
+                                putExtra(Intent.EXTRA_TEXT, summaryText)
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "Share Daily Summary"))
+                        },
+                        modifier = Modifier.testTag("share_summary_button"),
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = "Share daily summary")
+                    }
+                }
+
+                // Controls row: profile switcher, plus Today when viewing another day.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ActiveProfileChip(
+                        activeProfile = uiState.activeProfile,
+                        otherProfilesDueCount = otherDue,
+                        onClick = onOpenProfileManager,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (!isToday) {
+                        AssistChip(
+                            onClick = { onChangeDayOffset(0) },
+                            label = { Text("Today", maxLines = 1, softWrap = false) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Rounded.Today,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
                                 )
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Cadence Summary — $dayLabel")
-                                    putExtra(Intent.EXTRA_TEXT, summaryText)
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, "Share Daily Summary"))
                             },
-                            modifier = Modifier.testTag("share_summary_button"),
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Share daily summary")
-                        }
+                            modifier = Modifier.testTag("jump_today_chip"),
+                        )
                     }
                 }
             }

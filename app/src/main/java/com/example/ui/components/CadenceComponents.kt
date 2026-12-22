@@ -79,6 +79,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -355,16 +358,31 @@ fun RoutineTimerCard(
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 }
+                                // One Text with two styles, so the mono countdown and "Due" share a
+                                // baseline. Non-breaking spaces keep each piece whole; a narrow card
+                                // wraps only between pieces.
+                                val nb = '\u00A0'
+                                val due = TimeFormatters.formatClockTime(item.effectiveDueMillis, use24Hour)
                                 Text(
-                                    text = if (overdue) "Overdue $span" else "In $span",
-                                    fontFamily = MonoFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = countdownColor,
-                                    maxLines = 1,
-                                    softWrap = false,
+                                    text = buildAnnotatedString {
+                                        withStyle(
+                                            SpanStyle(
+                                                fontFamily = MonoFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.sp,
+                                                color = countdownColor,
+                                            ),
+                                        ) {
+                                            append(if (overdue) "Overdue " else "In$nb")
+                                            append(span.replace(' ', nb))
+                                        }
+                                        append("  ")
+                                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                                            append("Due$nb${due.replace(' ', nb)}")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
                                 )
-                                CardMetaText("Due ${TimeFormatters.formatClockTime(item.effectiveDueMillis, use24Hour)}")
                             } else {
                                 UrgencyPill(urgency = item.urgency, ruleType = routine.ruleType)
                                 if (routine.ruleType == ScheduleRuleType.AFTER_COMPLETION ||
