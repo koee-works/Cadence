@@ -61,7 +61,7 @@ export const TagDetailScreen: React.FC<TagDetailScreenProps> = ({
         <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
           <ArrowLeft size={20} />
         </button>
-        <h1 className="font-display" style={{ fontSize: 21, fontWeight: 700 }}>
+        <h1 className="font-display" style={{ fontSize: 21, fontWeight: 600 }}>
           {tag ? `#${tag.name}` : 'Tag Details'}
         </h1>
       </div>
@@ -174,7 +174,7 @@ export const TagDetailScreen: React.FC<TagDetailScreenProps> = ({
                       color={argbToCssHex(log.routineColorArgb)}
                     />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{log.routineNameSnapshot}</div>
+                      <div style={{ fontWeight: 600, fontSize: 14 }}>{log.routineNameSnapshot}</div>
                       {log.note.trim().length > 0 && (
                         <div className="muted-text" style={{ fontSize: 12 }}>
                           {log.note}

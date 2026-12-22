@@ -109,7 +109,7 @@ fun DayRibbonPill(
                 text = dayNumber,
                 style = MaterialTheme.typography.titleMedium,
                 fontFamily = MonoFontFamily,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.SemiBold,
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -181,7 +181,7 @@ fun DayHourRow(
                 fontFamily = MonoFontFamily,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = when {
-                    isCurrentHour || hasEvents -> FontWeight.Bold
+                    isCurrentHour || hasEvents -> FontWeight.SemiBold
                     else -> FontWeight.Normal
                 },
                 color = when {

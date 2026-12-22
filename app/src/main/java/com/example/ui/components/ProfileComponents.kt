@@ -93,7 +93,7 @@ fun ActiveProfileChip(
             .testTag("active_profile_chip"),
     ) {
         Row(
-            modifier = Modifier.padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -116,6 +116,7 @@ fun ActiveProfileChip(
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (activeProfile?.isShared == true) {
                 Icon(
@@ -155,7 +156,7 @@ fun ProfileQuickSwitcherStrip(
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(vertical = 2.dp),
+        contentPadding = PaddingValues(vertical = 4.dp),
     ) {
         items(profiles, key = { it.profile.id }) { summary ->
             val profile = summary.profile
@@ -177,7 +178,7 @@ fun ProfileQuickSwitcherStrip(
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
                         imageVector = RoutineIcons.resolve(profile.iconKey),
@@ -217,7 +218,7 @@ fun ProfileQuickSwitcherStrip(
                                 } else {
                                     MaterialTheme.colorScheme.onSecondaryContainer
                                 },
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
                     } else if (summary.activeTimerCount > 0) {
@@ -335,7 +336,7 @@ fun ProfileManagerBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
@@ -386,7 +387,7 @@ fun ProfileManagerBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 360.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(profiles, key = { it.profile.id }) { summary ->
                     val profile = summary.profile
@@ -416,7 +417,7 @@ fun ProfileManagerBottomSheet(
                             .testTag("sheet_profile_${profile.id}"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -438,7 +439,7 @@ fun ProfileManagerBottomSheet(
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
                                         text = profile.name,
@@ -454,7 +455,7 @@ fun ProfileManagerBottomSheet(
                                             color = MaterialTheme.colorScheme.secondaryContainer,
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                                             ) {
@@ -488,7 +489,7 @@ fun ProfileManagerBottomSheet(
                                                 color = extended.heroContent,
                                                 maxLines = 1,
                                                 softWrap = false,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             )
                                         }
                                     }
@@ -568,7 +569,7 @@ fun ProfileManagerBottomSheet(
                     .testTag("create_profile_button"),
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text("New Profile")
             }
         }
@@ -744,7 +745,7 @@ fun ShareProfileDialog(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -757,7 +758,7 @@ fun ShareProfileDialog(
                                     Text(
                                         text = code,
                                         style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.testTag("shared_invite_code_text"),
                                     )
                                 }
@@ -797,7 +798,7 @@ fun ShareProfileDialog(
                     }
 
                     Text("Collaborators (${memberUids.size.coerceAtLeast(1)})", style = MaterialTheme.typography.labelMedium)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         memberUids.forEach { uid ->
                             val displayName = memberNames[uid] ?: if (uid == currentUserUid) "You" else "Member"
                             val roleLabel = if (uid == profile.ownerUid) "Owner" else "Member"
@@ -884,8 +885,8 @@ fun ProfileEditorDialog(
                 if (initialProfile == null) {
                     Text("Starter Template (Optional)", style = MaterialTheme.typography.labelMedium)
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         FilterChip(
                             selected = selectedPack == null,

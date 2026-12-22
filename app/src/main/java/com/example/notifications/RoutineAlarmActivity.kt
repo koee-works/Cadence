@@ -276,7 +276,7 @@ private fun RoutineAlarmScreen(
                     Text(
                         text = routineName,
                         style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = extended.heroContent,
                         textAlign = TextAlign.Center,
                     )

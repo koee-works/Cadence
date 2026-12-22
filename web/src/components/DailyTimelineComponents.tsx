@@ -45,8 +45,8 @@ export const DayRibbonPill: React.FC<DayRibbonPillProps> = ({
         flexShrink: 0,
       }}
     >
-      <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.85 }}>{top}</span>
-      <span className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
+      <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.85 }}>{top}</span>
+      <span className="font-display" style={{ fontSize: 18, fontWeight: 600 }}>
         {bottom}
       </span>
       <div style={{ display: 'flex', gap: 3, minHeight: 6, alignItems: 'center' }}>
@@ -134,7 +134,7 @@ export const CollapsibleTimelineEventCard: React.FC<CollapsibleTimelineEventCard
             <RoutineIcon iconKey={log.routineIconSnapshot} size={18} />
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--on-surface)' }}>
+            <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--on-surface)' }}>
               {log.routineNameSnapshot}
             </div>
             <div className="row-gap-8" style={{ flexWrap: 'wrap', marginTop: 2 }}>
@@ -190,7 +190,7 @@ export const CollapsibleTimelineEventCard: React.FC<CollapsibleTimelineEventCard
           }}
         >
           {log.note.trim().length > 0 && (
-            <p style={{ margin: 0, fontSize: 13 }}>{log.note}</p>
+            <p style={{ margin: 0, fontSize: 14 }}>{log.note}</p>
           )}
           {log.triggeredByRoutineName && (
             <div className="muted-text row-gap-8" style={{ fontSize: 12 }}>
@@ -290,7 +290,7 @@ export const DayHourRow: React.FC<DayHourRowProps> = ({
         className="font-mono"
         style={{
           fontSize: 12,
-          fontWeight: isCurrentHour || hasLogs ? 700 : 500,
+          fontWeight: isCurrentHour || hasLogs ? 600 : 500,
           color: isCurrentHour
             ? 'var(--primary)'
             : hasLogs
@@ -330,8 +330,8 @@ export const DayHourRow: React.FC<DayHourRowProps> = ({
             <span
               className="font-mono"
               style={{
-                fontSize: 11,
-                fontWeight: 700,
+                fontSize: 12,
+                fontWeight: 600,
                 color: 'var(--primary)',
                 background: 'var(--primary-container)',
                 padding: '2px 8px',

@@ -62,7 +62,7 @@ export const RoutinesAndTagsScreen: React.FC<RoutinesAndTagsScreenProps> = ({
     <div className="page-column">
       <div className="top-header">
         <div>
-          <h1 className="font-display" style={{ fontSize: 26, fontWeight: 700 }}>
+          <h1 className="font-display" style={{ fontSize: 26, fontWeight: 600 }}>
             Routines &amp; Tags
           </h1>
           <p className="muted-text" style={{ margin: '2px 0 0' }}>
@@ -165,7 +165,7 @@ export const RoutinesAndTagsScreen: React.FC<RoutinesAndTagsScreenProps> = ({
                         <RoutineIcon iconKey={routine.iconKey} size={20} />
                       </span>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: 15 }}>{routine.name}</div>
+                        <div style={{ fontWeight: 600, fontSize: 16 }}>{routine.name}</div>
                         <div className="muted-text" style={{ fontSize: 12 }}>
                           {ruleLabel(
                             routine.ruleType,
@@ -271,7 +271,7 @@ export const RoutinesAndTagsScreen: React.FC<RoutinesAndTagsScreenProps> = ({
                         <RoutineIcon iconKey={stat.tag.iconKey} size={20} />
                       </span>
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: 15 }}>#{stat.tag.name}</div>
+                        <div style={{ fontWeight: 600, fontSize: 16 }}>#{stat.tag.name}</div>
                         <div className="muted-text" style={{ fontSize: 12 }}>
                           {stat.routineCount} routine{stat.routineCount === 1 ? '' : 's'} •{' '}
                           {stat.todayLogCount} today • {stat.totalLogCount} total

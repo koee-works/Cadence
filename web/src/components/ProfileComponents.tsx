@@ -50,8 +50,8 @@ export const ActiveProfileChip: React.FC<{
         border: `1.5px solid ${argbWithAlpha(colorArgb, 0.35)}`,
         background: 'var(--card-surface)',
         color: 'var(--on-surface)',
-        fontWeight: 700,
-        fontSize: 13,
+        fontWeight: 600,
+        fontSize: 14,
       }}
     >
       <span
@@ -75,7 +75,7 @@ export const ActiveProfileChip: React.FC<{
             display: 'inline-flex',
             alignItems: 'center',
             gap: 3,
-            fontSize: 11,
+            fontSize: 12,
             padding: '2px 7px',
             borderRadius: 'var(--r-pill)',
             background: 'var(--primary-container)',
@@ -340,7 +340,7 @@ export const ShareProfileModal: React.FC<{
               color: 'var(--due-soon-fg)',
               padding: 12,
               borderRadius: 'var(--r-sm)',
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: 600,
             }}
           >
@@ -380,7 +380,7 @@ export const ShareProfileModal: React.FC<{
                   <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
                     <span
                       className="font-mono"
-                      style={{ fontSize: 24, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--primary)' }}
+                      style={{ fontSize: 24, fontWeight: 600, letterSpacing: '0.08em', color: 'var(--primary)' }}
                     >
                       {activeInvite.code}
                     </span>
@@ -418,7 +418,7 @@ export const ShareProfileModal: React.FC<{
                 </>
               ) : (
                 <>
-                  <span className="muted-text" style={{ fontSize: 13 }}>
+                  <span className="muted-text" style={{ fontSize: 14 }}>
                     No active code. Create one to invite someone: it works once and expires after 24
                     hours.
                   </span>
@@ -631,7 +631,7 @@ export const ProfileManagerModal: React.FC<{
                       </span>
                       <div style={{ minWidth: 0 }}>
                         <div className="row-gap-8" style={{ flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 700, fontSize: 15 }}>{profile.name}</span>
+                          <span style={{ fontWeight: 600, fontSize: 16 }}>{profile.name}</span>
                           {isSelected && (
                             <span
                               className="count-badge"

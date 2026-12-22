@@ -123,7 +123,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     <div className="page-column">
       <div className="top-header">
         <div>
-          <h1 className="font-display" style={{ fontSize: 28, fontWeight: 700 }}>
+          <h1 className="font-display" style={{ fontSize: 28, fontWeight: 600 }}>
             Cadence
           </h1>
           <p className="muted-text" style={{ margin: '2px 0 0' }}>
@@ -156,7 +156,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         >
           <div className="row-gap-12">
             <BellRing size={18} />
-            <div style={{ fontSize: 13, fontWeight: 600 }}>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>
               Enable browser notifications so alerts fire when timers come due.
             </div>
           </div>
@@ -187,7 +187,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     ? 'Ready to begin'
                     : 'Rhythm is on track'}
               </h2>
-              <p style={{ margin: '4px 0 0', opacity: 0.9, fontSize: 13 }}>
+              <p style={{ margin: '4px 0 0', opacity: 0.9, fontSize: 14 }}>
                 {nextUp?.effectiveDueMillis != null
                   ? `Next: ${nextUp.routine.name} • ${formatCountdown(nextUp.effectiveDueMillis, uiState.nowMillis, uiState.settings.showSecondsInTimers)}`
                   : `${standByRoutines.length} routines ready • Tap Log Now to start`}
@@ -197,20 +197,20 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
           <div className="row-gap-8" style={{ flexWrap: 'wrap' }}>
             <div className="hero-metric">
-              <div style={{ fontSize: 11, opacity: 0.85, fontWeight: 600 }}>Active Timers</div>
-              <div className="font-display" style={{ fontSize: 22, fontWeight: 700 }}>
+              <div style={{ fontSize: 12, opacity: 0.85, fontWeight: 600 }}>Active Timers</div>
+              <div className="font-display" style={{ fontSize: 22, fontWeight: 600 }}>
                 {activeTimers.length}
               </div>
             </div>
             <div className="hero-metric">
-              <div style={{ fontSize: 11, opacity: 0.85, fontWeight: 600 }}>Due / Soon</div>
-              <div className="font-display" style={{ fontSize: 22, fontWeight: 700 }}>
+              <div style={{ fontSize: 12, opacity: 0.85, fontWeight: 600 }}>Due / Soon</div>
+              <div className="font-display" style={{ fontSize: 22, fontWeight: 600 }}>
                 {dueNowCount}
               </div>
             </div>
             <div className="hero-metric">
-              <div style={{ fontSize: 11, opacity: 0.85, fontWeight: 600 }}>Logged Today</div>
-              <div className="font-display" style={{ fontSize: 22, fontWeight: 700 }}>
+              <div style={{ fontSize: 12, opacity: 0.85, fontWeight: 600 }}>Logged Today</div>
+              <div className="font-display" style={{ fontSize: 22, fontWeight: 600 }}>
                 {todayCount}
               </div>
             </div>
@@ -359,7 +359,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     <RoutineIcon iconKey={log.routineIconSnapshot} size={18} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{log.routineNameSnapshot}</div>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>{log.routineNameSnapshot}</div>
                     <div className="muted-text" style={{ fontSize: 12 }}>
                       {formatClockTime(log.loggedAtMillis, uiState.settings.use24HourFormat)} •{' '}
                       {formatRelativeAgo(log.loggedAtMillis, uiState.nowMillis)}

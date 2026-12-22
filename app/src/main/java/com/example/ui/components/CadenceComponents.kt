@@ -79,6 +79,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -184,7 +187,7 @@ fun UrgencyPill(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
 }
@@ -218,9 +221,9 @@ fun TagChipPill(
         shape = CircleShape,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -308,7 +311,7 @@ fun RoutineTimerCard(
                     strokeWidth = if (expanded) 5.dp else 4.dp,
                 ) {
                     Surface(
-                        modifier = Modifier.size(if (expanded) 40.dp else 34.dp),
+                        modifier = Modifier.size(if (expanded) 40.dp else 32.dp),
                         shape = CircleShape,
                         color = accent.copy(alpha = 0.16f),
                     ) {
@@ -355,16 +358,31 @@ fun RoutineTimerCard(
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 }
+                                // One Text with two styles, so the mono countdown and "Due" share a
+                                // baseline. Non-breaking spaces keep each piece whole; a narrow card
+                                // wraps only between pieces.
+                                val nb = '\u00A0'
+                                val due = TimeFormatters.formatClockTime(item.effectiveDueMillis, use24Hour)
                                 Text(
-                                    text = if (overdue) "Overdue $span" else "In $span",
-                                    fontFamily = MonoFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = countdownColor,
-                                    maxLines = 1,
-                                    softWrap = false,
+                                    text = buildAnnotatedString {
+                                        withStyle(
+                                            SpanStyle(
+                                                fontFamily = MonoFontFamily,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 14.sp,
+                                                color = countdownColor,
+                                            ),
+                                        ) {
+                                            append(if (overdue) "Overdue " else "In$nb")
+                                            append(span.replace(' ', nb))
+                                        }
+                                        append("  ")
+                                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                                            append("Due$nb${due.replace(' ', nb)}")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
                                 )
-                                CardMetaText("Due ${TimeFormatters.formatClockTime(item.effectiveDueMillis, use24Hour)}")
                             } else {
                                 UrgencyPill(urgency = item.urgency, ruleType = routine.ruleType)
                                 if (routine.ruleType == ScheduleRuleType.AFTER_COMPLETION ||
@@ -385,7 +403,7 @@ fun RoutineTimerCard(
                     } else {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
                                 text = routine.name,
@@ -514,7 +532,7 @@ fun RoutineTimerCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -531,7 +549,7 @@ fun RoutineTimerCard(
                                             showSeconds = showSeconds,
                                         ),
                                         fontFamily = MonoFontFamily,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 20.sp,
                                         color = if (item.urgency == RoutineUrgency.OVERDUE) {
                                             extended.overdueContent
@@ -585,8 +603,8 @@ fun RoutineTimerCard(
 
                     if (item.downstreamRoutines.isNotEmpty() || item.tags.isNotEmpty()) {
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             item.tags.forEach { tag ->
                                 TagChipPill(
@@ -600,7 +618,7 @@ fun RoutineTimerCard(
                                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
@@ -632,7 +650,7 @@ fun RoutineTimerCard(
                         Button(
                             onClick = onLogNow,
                             shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = accent,
                                 contentColor = extended.heroContent,
@@ -647,7 +665,7 @@ fun RoutineTimerCard(
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (routine.ruleType == ScheduleRuleType.AFTER_COMPLETION) {
                                     "Log & Restart ${TimeFormatters.formatDurationMinutes(routine.intervalMinutes)}"
@@ -680,7 +698,7 @@ fun RoutineTimerCard(
                             FilledTonalButton(
                                 onClick = onSnooze,
                                 shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("snooze_btn_${routine.id}"),
@@ -773,7 +791,7 @@ fun QuickLogWithNoteDialog(
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     presets.forEach { (mins, label) ->
                         val selected = selectedPresetMinutes == mins
@@ -931,12 +949,12 @@ fun EditCompletedLogDialog(
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
                     shape = CircleShape,
                     color = accent.copy(alpha = 0.16f),
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(32.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -972,11 +990,11 @@ fun EditCompletedLogDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = "Completed time",
                                 style = MaterialTheme.typography.labelSmall,
@@ -986,7 +1004,7 @@ fun EditCompletedLogDialog(
                                 text = TimeFormatters.formatClockTime(editedMillis, use24Hour),
                                 fontFamily = MonoFontFamily,
                                 style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = if (isFutureTime) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
@@ -1005,15 +1023,15 @@ fun EditCompletedLogDialog(
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text("Set time")
                         }
                     }
                 }
 
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     listOf(-30, -15, -5, 5, 15).forEach { deltaMinutes ->
                         val target = (editedMillis + deltaMinutes * 60_000L)
@@ -1050,7 +1068,7 @@ fun EditCompletedLogDialog(
                     ) {
                         Column(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
                                 text = "Adjusts active timer",
@@ -1197,7 +1215,7 @@ fun TagEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initialTag == null) "Create Tag" else "Edit Tag") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -1209,15 +1227,15 @@ fun TagEditorDialog(
                 )
                 Text("Color", style = MaterialTheme.typography.labelMedium)
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     TagPalette.forEach { swatch ->
                         val swatchArgb = swatch.value.toLong()
                         val selected = swatchArgb == colorArgb
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
                                 .background(swatch)
                                 .then(
@@ -1298,7 +1316,7 @@ fun CategorizedIconPicker(
             Text("Icon", style = MaterialTheme.typography.labelMedium)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
                     imageVector = RoutineIcons.resolve(selectedIconKey),
@@ -1316,7 +1334,7 @@ fun CategorizedIconPicker(
         }
 
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
                 FilterChip(
@@ -1410,7 +1428,7 @@ private fun CardCountPill(
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }

@@ -393,7 +393,7 @@ fun SetTimesPanel(
             Text("Next slot", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 status.current?.let { TimeFormatters.formatDateTimeShort(it.atMillis, use24Hour) } ?: "None. All dates are past",
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
             )
         }
 
@@ -414,7 +414,7 @@ fun SetTimesPanel(
             Text(
                 status.missedCount.toString(),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = if (status.missedCount > 0) extended.overdueContent else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(end = 8.dp),
             )
@@ -469,7 +469,7 @@ private fun SlotPill(time: String, label: String, done: Boolean, bg: Color, fg: 
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (done) Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(14.dp))
-            Text(time, fontFamily = MonoFontFamily, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+            Text(time, fontFamily = MonoFontFamily, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
             Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }

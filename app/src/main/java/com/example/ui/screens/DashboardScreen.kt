@@ -348,7 +348,7 @@ fun DashboardScreen(
                                         text = "${todayLogs.size}",
                                         style = MaterialTheme.typography.titleLarge,
                                         color = extended.heroContent,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
                                         text = "today",

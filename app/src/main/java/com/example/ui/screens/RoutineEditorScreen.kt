@@ -828,7 +828,7 @@ private fun IntervalPickerBlock(
             Text(
                 text = TimeFormatters.formatDurationMinutes(minutes),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
             )
             FilledTonalIconButton(
                 onClick = { onMinutesChanged((minutes + 15).coerceAtMost(24 * 60)) },

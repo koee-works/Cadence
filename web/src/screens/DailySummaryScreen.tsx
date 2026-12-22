@@ -171,7 +171,7 @@ export const DailySummaryScreen: React.FC<DailySummaryScreenProps> = ({
           <span
             style={{
               fontSize: 12,
-              fontWeight: 700,
+              fontWeight: 600,
               color: 'var(--primary)',
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
@@ -179,7 +179,7 @@ export const DailySummaryScreen: React.FC<DailySummaryScreenProps> = ({
           >
             Daily View
           </span>
-          <h1 className="font-display" style={{ fontSize: 28, fontWeight: 700 }}>
+          <h1 className="font-display" style={{ fontSize: 28, fontWeight: 600 }}>
             {dayLabel}
           </h1>
         </div>
@@ -266,7 +266,7 @@ export const DailySummaryScreen: React.FC<DailySummaryScreenProps> = ({
           style={{ cursor: 'pointer' }}
         >
           <div>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>
+            <div style={{ fontWeight: 600, fontSize: 16 }}>
               {uiState.dayLogs.length} events • {uiState.dayRoutineSummary.length} routines
             </div>
             <div className="muted-text">
@@ -347,10 +347,10 @@ export const DailySummaryScreen: React.FC<DailySummaryScreenProps> = ({
                     >
                       <div className="row-gap-8">
                         <RoutineIcon iconKey={summary.iconKey} size={16} color={accent} />
-                        <span style={{ fontWeight: 700, fontSize: 13 }}>{summary.name}</span>
+                        <span style={{ fontWeight: 600, fontSize: 14 }}>{summary.name}</span>
                       </div>
-                      <div style={{ fontWeight: 700, fontSize: 15 }}>{summary.count}x logged</div>
-                      <div className="muted-text" style={{ fontSize: 11 }}>
+                      <div style={{ fontWeight: 600, fontSize: 16 }}>{summary.count}x logged</div>
+                      <div className="muted-text" style={{ fontSize: 12 }}>
                         {summary.avgIntervalMinutes != null
                           ? `Avg gap ${formatDurationMinutes(summary.avgIntervalMinutes)}`
                           : 'First / single log'}

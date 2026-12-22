@@ -97,7 +97,7 @@ fun RoutineStatsCard(
             }
 
             StatRow("Logs") {
-                Text(stats.totalLogs.toString(), fontWeight = FontWeight.Bold)
+                Text(stats.totalLogs.toString(), fontWeight = FontWeight.SemiBold)
                 stats.trendPercent?.let {
                     Text(
                         "${if (it >= 0) "↑" else "↓"} ${abs(it)}% vs previous",
@@ -109,13 +109,13 @@ fun RoutineStatsCard(
             CountChart(stats)
 
             StatRow("Streak") {
-                Text("${stats.streak.current} ${if (stats.streak.current == 1) "day" else "days"}", fontWeight = FontWeight.Bold)
+                Text("${stats.streak.current} ${if (stats.streak.current == 1) "day" else "days"}", fontWeight = FontWeight.SemiBold)
                 Text("best ${stats.streak.best}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             stats.gaps?.let { g ->
                 StatRow("Time between logs") {
-                    Text("Typically ${elapsed(g.medianMillis)}", fontWeight = FontWeight.Bold)
+                    Text("Typically ${elapsed(g.medianMillis)}", fontWeight = FontWeight.SemiBold)
                     Text(
                         "Middle half ${elapsed(g.p25Millis)}–${elapsed(g.p75Millis)} · range ${elapsed(g.minMillis)}–${elapsed(g.maxMillis)}",
                         style = MaterialTheme.typography.bodySmall,
@@ -127,7 +127,7 @@ fun RoutineStatsCard(
 
             stats.onTime?.let { o ->
                 StatRow("On time") {
-                    Text("${o.percent}%", fontWeight = FontWeight.Bold)
+                    Text("${o.percent}%", fontWeight = FontWeight.SemiBold)
                     Text(
                         "${o.onTime} of ${o.eligible} within ${RoutineStatsEngine.ON_TIME_TOLERANCE_MINUTES}m of due" +
                             (o.medianLateMinutes?.let { " · typically ${it}m late otherwise" } ?: ""),
@@ -140,7 +140,7 @@ fun RoutineStatsCard(
 
             stats.missed?.let { m ->
                 StatRow("Missed slots") {
-                    Text("${m.missed} of ${m.slots} (${m.percent}%)", fontWeight = FontWeight.Bold)
+                    Text("${m.missed} of ${m.slots} (${m.percent}%)", fontWeight = FontWeight.SemiBold)
                     if (m.worst.isNotEmpty()) {
                         Text(
                             "Most missed: " + m.worst.joinToString(", ") {
@@ -156,7 +156,7 @@ fun RoutineStatsCard(
 
             stats.byMember?.takeIf { it.isNotEmpty() }?.let { members ->
                 StatRow("Who logged") {
-                    Text(members.joinToString(" · ") { "${it.name} ${it.count}" }, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                    Text(members.joinToString(" · ") { "${it.name} ${it.count}" }, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
                 }
             }
 
