@@ -758,7 +758,7 @@ fun ShareProfileDialog(
                                     Text(
                                         text = code,
                                         style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.testTag("shared_invite_code_text"),
                                     )
                                 }

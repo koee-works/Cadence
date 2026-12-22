@@ -197,7 +197,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
           <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
             <ArrowLeft size={20} />
           </button>
-          <h1 className="font-display" style={{ fontSize: 21, fontWeight: 700 }}>
+          <h1 className="font-display" style={{ fontSize: 21, fontWeight: 600 }}>
             {existing ? 'Edit Routine' : 'New Routine'}
           </h1>
         </div>
@@ -213,7 +213,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
 
       {/* Activity Identity */}
       <div className="card col-gap-12" style={{ padding: 16 }}>
-        <h3 className="font-display" style={{ fontSize: 17 }}>
+        <h3 className="font-display" style={{ fontSize: 18 }}>
           Activity Identity
         </h3>
         <div>
@@ -291,7 +291,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
 
       {/* Timing & Rule */}
       <div className="card col-gap-12" style={{ padding: 16 }}>
-        <h3 className="font-display" style={{ fontSize: 17 }}>
+        <h3 className="font-display" style={{ fontSize: 18 }}>
           Timing &amp; Rule
         </h3>
 
@@ -317,7 +317,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
                 }}
               >
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{opt.title}</div>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>{opt.title}</div>
                   <div style={{ fontSize: 12, opacity: 0.85 }}>{opt.desc}</div>
                 </div>
                 {selected && <Check size={18} color="var(--primary)" />}
@@ -398,7 +398,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
                 </p>
               )}
               {availablePrerequisites.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 13, color: 'var(--error)', fontWeight: 600 }}>
+                <p style={{ margin: 0, fontSize: 14, color: 'var(--error)', fontWeight: 600 }}>
                   Create another routine first so this one can depend on it.
                 </p>
               ) : (
@@ -457,7 +457,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
       {/* Tags */}
       <div className="card col-gap-12" style={{ padding: 16 }}>
         <div className="row-between">
-          <h3 className="font-display" style={{ fontSize: 17 }}>
+          <h3 className="font-display" style={{ fontSize: 18 }}>
             Tags
           </h3>
           <button
@@ -499,7 +499,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
       <div className="card col-gap-12" style={{ padding: 16 }}>
         <div className="row-between">
           <div>
-            <h3 className="font-display" style={{ fontSize: 17 }}>
+            <h3 className="font-display" style={{ fontSize: 18 }}>
               Alert &amp; Reminder
             </h3>
             <p className="muted-text" style={{ margin: '2px 0 0' }}>
@@ -581,7 +581,7 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
                     >
                       <span style={{ flexShrink: 0 }}>{opt.icon}</span>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: 700, fontSize: 14 }}>{opt.title}</div>
+                        <div style={{ fontWeight: 600, fontSize: 14 }}>{opt.title}</div>
                         <div style={{ fontSize: 12, opacity: 0.85 }}>{opt.desc}</div>
                       </div>
                       {selected && <Check size={18} />}
@@ -668,7 +668,7 @@ const IntervalPickerBlock: React.FC<{
         >
           <Minus size={18} />
         </button>
-        <span className="font-display" style={{ fontSize: 22, fontWeight: 700 }}>
+        <span className="font-display" style={{ fontSize: 22, fontWeight: 600 }}>
           {formatDurationMinutes(minutes)}
         </span>
         <button
@@ -722,10 +722,10 @@ const HourWindowStepper: React.FC<{
         gap: 6,
       }}
     >
-      <span className="muted-text" style={{ fontSize: 12, fontWeight: 700 }}>
+      <span className="muted-text" style={{ fontSize: 12, fontWeight: 600 }}>
         {label}
       </span>
-      <span className="font-mono" style={{ fontSize: 17, fontWeight: 700 }}>
+      <span className="font-mono" style={{ fontSize: 18, fontWeight: 600 }}>
         {formatMinuteOfDay(minutesOfDay, use24Hour)}
       </span>
       <div className="row-gap-8">

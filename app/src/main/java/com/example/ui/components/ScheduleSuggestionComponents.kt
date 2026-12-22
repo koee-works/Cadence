@@ -108,7 +108,7 @@ fun ScheduleSuggestionCard(
                     Text(
                         buildAnnotatedString {
                             append(t.lead)
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(t.value) }
+                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(t.value) }
                             append(t.rest)
                         },
                         style = MaterialTheme.typography.bodyMedium,

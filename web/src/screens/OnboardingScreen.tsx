@@ -84,10 +84,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                       <RoutineIcon iconKey={pack.iconKey} size={22} />
                     </span>
                     <div>
-                      <div className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
+                      <div className="font-display" style={{ fontSize: 18, fontWeight: 600 }}>
                         {pack.title}
                       </div>
-                      <p className="muted-text" style={{ margin: '2px 0 0', fontSize: 13 }}>
+                      <p className="muted-text" style={{ margin: '2px 0 0', fontSize: 14 }}>
                         {pack.subtitle}
                       </p>
                     </div>

@@ -125,7 +125,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
           <div
             className="font-display"
             style={{
-              fontSize: 17,
+              fontSize: 16,
               fontWeight: 600,
               color: 'var(--on-surface)',
               overflow: 'hidden',
@@ -159,7 +159,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
                   // Label and time are separate unbreakable pieces, so a narrow card wraps
                   // between them instead of through them.
                   return (
-                    <span className="font-mono" style={{ fontSize: 14, fontWeight: 700, color, display: 'contents' }}>
+                    <span className="font-mono" style={{ fontSize: 14, fontWeight: 600, color, display: 'contents' }}>
                       <span style={{ whiteSpace: 'nowrap' }}>{overdue ? 'Overdue' : 'In'}</span>
                       <span style={{ whiteSpace: 'nowrap' }}>{span}</span>
                     </span>
@@ -251,7 +251,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: 600,
               }}
             >
@@ -270,7 +270,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
               style={{
                 fontSize: 12,
                 color: 'var(--primary)',
-                fontWeight: 700,
+                fontWeight: 600,
               }}
             >
               <Link2 size={14} />

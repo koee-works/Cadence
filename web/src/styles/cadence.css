@@ -157,8 +157,8 @@ body {
   background-color: var(--bg);
   color: var(--on-surface);
   font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -169,7 +169,14 @@ h4,
 .font-display {
   font-family: var(--font-display);
   margin: 0;
-  letter-spacing: -0.015em;
+  /* Headings: tight leading; no negative tracking below 2rem (typography skill). */
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+strong,
+b {
+  font-weight: 600;
 }
 
 .font-mono {
@@ -336,7 +343,7 @@ button {
   border-radius: var(--r-pill);
   background: var(--primary-container);
   color: var(--on-primary-container);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 14px;
   box-shadow: var(--shadow-md);
   transition: transform var(--motion-short) var(--motion-ease), box-shadow var(--motion-short) var(--motion-ease);
@@ -438,7 +445,7 @@ button {
 .btn-sm {
   min-height: 36px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .btn:disabled {
@@ -520,8 +527,8 @@ button {
   gap: 5px;
   padding: 3px 10px;
   border-radius: var(--r-pill);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -556,15 +563,15 @@ button {
   border-radius: var(--r-pill);
   background: var(--surface-container);
   color: var(--on-surface-variant);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Form controls */
 .field-label {
   display: block;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--on-surface-variant);
   margin-bottom: 6px;
 }
@@ -578,7 +585,7 @@ button {
   border: 1px solid var(--outline-variant);
   border-radius: var(--r-sm);
   padding: 11px 14px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .textarea-control {
@@ -648,8 +655,8 @@ button {
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--on-surface-variant);
-  font-weight: 700;
-  font-size: 13px;
+  font-weight: 600;
+  font-size: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -734,13 +741,13 @@ button {
 .section-title {
   font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--on-surface);
 }
 
 .muted-text {
   color: var(--on-surface-variant);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .row-gap-8 {

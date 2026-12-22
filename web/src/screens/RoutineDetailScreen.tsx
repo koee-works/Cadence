@@ -92,7 +92,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
           <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
             <ArrowLeft size={20} />
           </button>
-          <h1 className="font-display" style={{ fontSize: 21, fontWeight: 700 }}>
+          <h1 className="font-display" style={{ fontSize: 21, fontWeight: 600 }}>
             {routine.name}
           </h1>
         </div>
@@ -136,7 +136,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
             </div>
             {effectiveDueMillis != null && routine.isActive ? (
               <div style={{ marginTop: 6 }}>
-                <div className="font-mono" style={{ fontSize: 22, fontWeight: 700, color: 'var(--primary)' }}>
+                <div className="font-mono" style={{ fontSize: 22, fontWeight: 600, color: 'var(--primary)' }}>
                   {formatCountdown(effectiveDueMillis, uiState.nowMillis, uiState.settings.showSecondsInTimers)}
                 </div>
                 <div className="muted-text">
@@ -199,7 +199,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
         <div className="col-gap-8" style={{ fontSize: 14 }}>
           <div className="row-between">
             <span className="muted-text">Schedule Rule</span>
-            <span style={{ fontWeight: 700 }}>
+            <span style={{ fontWeight: 600 }}>
               {routine.ruleType === 'AFTER_COMPLETION'
                 ? `Every ${formatDurationMinutes(routine.intervalMinutes)} after completion`
                 : routine.ruleType === 'DAILY_LOOP'
@@ -234,7 +234,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
         )}
 
         {routine.notes.trim().length > 0 && (
-          <div className="surface-low" style={{ padding: 12, fontSize: 13 }}>
+          <div className="surface-low" style={{ padding: 12, fontSize: 14 }}>
             {routine.notes}
           </div>
         )}
@@ -253,7 +253,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
 
         {downstreamRoutines.length > 0 && (
           <div className="wrap-row" style={{ alignItems: 'center' }}>
-            <span className="muted-text" style={{ fontWeight: 700 }}>Triggers next:</span>
+            <span className="muted-text" style={{ fontWeight: 600 }}>Triggers next:</span>
             {downstreamRoutines.map((child) => (
               <button
                 key={child.id}
@@ -343,7 +343,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
                   <RoutineIcon iconKey={log.routineIconSnapshot} size={18} />
                 </span>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>
                     {formatDateTimeShort(log.loggedAtMillis, uiState.settings.use24HourFormat)}
                   </div>
                   <div className="muted-text" style={{ fontSize: 12 }}>
@@ -354,7 +354,7 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
                     {log.loggedByName ? ` • by ${log.loggedByName}` : ''}
                   </div>
                   {log.note.trim().length > 0 && (
-                    <div style={{ fontSize: 13, marginTop: 4 }}>{log.note}</div>
+                    <div style={{ fontSize: 14, marginTop: 4 }}>{log.note}</div>
                   )}
                 </div>
               </div>

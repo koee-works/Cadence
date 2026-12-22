@@ -99,7 +99,7 @@ export const CategorizedIconPicker: React.FC<CategorizedIconPickerProps> = ({
               <RoutineIcon iconKey={choice.key} size={20} />
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: 600,
                   lineHeight: 1.1,
                   textAlign: 'center',

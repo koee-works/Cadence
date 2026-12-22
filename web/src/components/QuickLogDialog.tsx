@@ -60,10 +60,10 @@ export const QuickLogDialog: React.FC<QuickLogDialogProps> = ({
 
         <div className="surface-low" style={{ padding: 14 }}>
           <div className="row-between" style={{ marginBottom: 10 }}>
-            <span className="muted-text" style={{ fontWeight: 700 }}>
+            <span className="muted-text" style={{ fontWeight: 600 }}>
               Completed at
             </span>
-            <span className="font-mono" style={{ fontSize: 16, fontWeight: 700, color: 'var(--primary)' }}>
+            <span className="font-mono" style={{ fontSize: 16, fontWeight: 600, color: 'var(--primary)' }}>
               {formatClockTime(effectiveMillis, use24Hour)}
             </span>
           </div>

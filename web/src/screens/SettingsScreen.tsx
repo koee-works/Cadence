@@ -52,7 +52,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
         <span
           style={{
             fontSize: 12,
-            fontWeight: 700,
+            fontWeight: 600,
             color: 'var(--primary)',
             textTransform: 'uppercase',
             letterSpacing: '0.04em',
@@ -60,7 +60,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
         >
           Preferences
         </span>
-        <h1 className="font-display" style={{ fontSize: 28, fontWeight: 700 }}>
+        <h1 className="font-display" style={{ fontSize: 28, fontWeight: 600 }}>
           Settings
         </h1>
       </div>
@@ -69,7 +69,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
       <div className="card col-gap-12" style={{ padding: 16 }}>
         <div className="row-gap-8">
           <Moon size={18} color="var(--primary)" />
-          <h3 className="font-display" style={{ fontSize: 17 }}>
+          <h3 className="font-display" style={{ fontSize: 18 }}>
             Appearance &amp; Theme
           </h3>
         </div>
@@ -176,7 +176,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
       <div className="card col-gap-12" style={{ padding: 16 }}>
         <div className="row-gap-8">
           <BellRing size={18} color="var(--primary)" />
-          <h3 className="font-display" style={{ fontSize: 17 }}>
+          <h3 className="font-display" style={{ fontSize: 18 }}>
             Notifications &amp; Reminders
           </h3>
         </div>
@@ -214,8 +214,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
 
         {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
           <div className="surface-low row-between" style={{ padding: 12, flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ fontSize: 13 }}>
-              <div style={{ fontWeight: 700 }}>Browser Notification Permission</div>
+            <div style={{ fontSize: 14 }}>
+              <div style={{ fontWeight: 600 }}>Browser Notification Permission</div>
               <div className="muted-text" style={{ fontSize: 12 }}>
                 {notifPerm === 'denied'
                   ? 'Permission was denied — allow notifications in your browser bar.'
@@ -357,7 +357,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
       <div className="card col-gap-12" style={{ padding: 16 }}>
         <div className="row-gap-8">
           <Clock size={18} color="var(--primary)" />
-          <h3 className="font-display" style={{ fontSize: 17 }}>
+          <h3 className="font-display" style={{ fontSize: 18 }}>
             Profiles &amp; Focus Packs
           </h3>
         </div>
@@ -450,10 +450,10 @@ const QuietWindowStepper: React.FC<{
       gap: 4,
     }}
   >
-    <span className="muted-text" style={{ fontSize: 11, fontWeight: 700 }}>
+    <span className="muted-text" style={{ fontSize: 12, fontWeight: 600 }}>
       {label}
     </span>
-    <span className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
+    <span className="font-mono" style={{ fontSize: 16, fontWeight: 600 }}>
       {formatMinuteOfDay(minutesOfDay, use24Hour)}
     </span>
     <div className="row-gap-8">

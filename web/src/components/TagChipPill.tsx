@@ -37,7 +37,7 @@ export const TagChipPill: React.FC<TagChipPillProps> = ({
       <RoutineIcon iconKey={tag.iconKey} size={14} />
       <span>#{tag.name}</span>
       {trailingLabel && (
-        <span style={{ opacity: 0.85, fontWeight: 700, fontSize: 11 }}>{trailingLabel}</span>
+        <span style={{ opacity: 0.85, fontWeight: 600, fontSize: 12 }}>{trailingLabel}</span>
       )}
     </TagEl>
   );

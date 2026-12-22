@@ -252,7 +252,7 @@ fun RoutineDetailScreen(
                                                     uiState.settings.showSecondsInTimers,
                                                 ),
                                                 fontFamily = MonoFontFamily,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 fontSize = 18.sp,
                                             )
                                         }
@@ -689,7 +689,7 @@ fun RoutineDetailScreen(
 @Composable
 private fun StatMiniColumn(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

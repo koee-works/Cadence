@@ -368,7 +368,7 @@ fun RoutineTimerCard(
                                         withStyle(
                                             SpanStyle(
                                                 fontFamily = MonoFontFamily,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 fontSize = 14.sp,
                                                 color = countdownColor,
                                             ),
@@ -549,7 +549,7 @@ fun RoutineTimerCard(
                                             showSeconds = showSeconds,
                                         ),
                                         fontFamily = MonoFontFamily,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 20.sp,
                                         color = if (item.urgency == RoutineUrgency.OVERDUE) {
                                             extended.overdueContent
@@ -1004,7 +1004,7 @@ fun EditCompletedLogDialog(
                                 text = TimeFormatters.formatClockTime(editedMillis, use24Hour),
                                 fontFamily = MonoFontFamily,
                                 style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = if (isFutureTime) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                             )
                             Text(

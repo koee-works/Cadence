@@ -102,7 +102,7 @@ export const EditCompletedLogDialog: React.FC<EditCompletedLogDialogProps> = ({
         <div className="surface-low" style={{ padding: 14 }}>
           <div className="row-between">
             <div>
-              <div className="font-mono" style={{ fontSize: 24, fontWeight: 700, color: 'var(--primary)' }}>
+              <div className="font-mono" style={{ fontSize: 24, fontWeight: 600, color: 'var(--primary)' }}>
                 {formatClockTime(editedMillis, use24Hour)}
               </div>
               <div className="muted-text">{formatRelativeAgo(editedMillis, nowMillis)}</div>
@@ -139,7 +139,7 @@ export const EditCompletedLogDialog: React.FC<EditCompletedLogDialogProps> = ({
               style={{
                 margin: '10px 0 0',
                 fontSize: 12,
-                fontWeight: 700,
+                fontWeight: 600,
                 color: 'var(--error)',
               }}
             >
@@ -161,8 +161,8 @@ export const EditCompletedLogDialog: React.FC<EditCompletedLogDialogProps> = ({
             }}
           >
             <Info size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: 13 }}>
-              <div style={{ fontWeight: 700, marginBottom: 2 }}>Adjusts active timer</div>
+            <div style={{ fontSize: 14 }}>
+              <div style={{ fontWeight: 600, marginBottom: 2 }}>Adjusts active timer</div>
               {impactPreview.map((line) => (
                 <div key={line}>{line}</div>
               ))}

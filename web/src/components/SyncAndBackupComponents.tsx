@@ -63,28 +63,28 @@ export const BackupRestorePreviewModal: React.FC<{
           }}
         >
           <div>
-            <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
+            <div className="font-display" style={{ fontSize: 18, fontWeight: 600 }}>
               {preview.profileCount}
             </div>
-            <div className="muted-text" style={{ fontSize: 11 }}>Profiles</div>
+            <div className="muted-text" style={{ fontSize: 12 }}>Profiles</div>
           </div>
           <div>
-            <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
+            <div className="font-display" style={{ fontSize: 18, fontWeight: 600 }}>
               {preview.routineCount}
             </div>
-            <div className="muted-text" style={{ fontSize: 11 }}>Routines</div>
+            <div className="muted-text" style={{ fontSize: 12 }}>Routines</div>
           </div>
           <div>
-            <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
+            <div className="font-display" style={{ fontSize: 18, fontWeight: 600 }}>
               {preview.tagCount}
             </div>
-            <div className="muted-text" style={{ fontSize: 11 }}>Tags</div>
+            <div className="muted-text" style={{ fontSize: 12 }}>Tags</div>
           </div>
           <div>
-            <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
+            <div className="font-display" style={{ fontSize: 18, fontWeight: 600 }}>
               {preview.logCount}
             </div>
-            <div className="muted-text" style={{ fontSize: 11 }}>Logs</div>
+            <div className="muted-text" style={{ fontSize: 12 }}>Logs</div>
           </div>
         </div>
 
@@ -230,7 +230,7 @@ export const DavConfigModal: React.FC<{
           </div>
 
           <label className="row-between" style={{ cursor: 'pointer' }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>
+            <span style={{ fontSize: 14, fontWeight: 600 }}>
               Allow local HTTP (for LAN testing only)
             </span>
             <input
@@ -247,7 +247,7 @@ export const DavConfigModal: React.FC<{
                 color: 'var(--on-track-fg)',
                 padding: 10,
                 borderRadius: 'var(--r-sm)',
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: 600,
               }}
             >
@@ -261,7 +261,7 @@ export const DavConfigModal: React.FC<{
                 color: 'var(--overdue-fg)',
                 padding: 10,
                 borderRadius: 'var(--r-sm)',
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: 600,
               }}
             >
@@ -361,7 +361,7 @@ export const SyncAndBackupCard: React.FC<{
     <div className="card col-gap-12" style={{ padding: 16 }}>
       <div className="row-between">
         <div>
-          <h4 className="font-display" style={{ fontSize: 17 }}>
+          <h4 className="font-display" style={{ fontSize: 18 }}>
             Sync &amp; Backup
           </h4>
           <p className="muted-text" style={{ margin: '2px 0 0' }}>
@@ -414,7 +414,7 @@ export const SyncAndBackupCard: React.FC<{
             >
               <span style={{ flexShrink: 0 }}>{icon}</span>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 14 }}>{meta.label}</div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>{meta.label}</div>
                 <div style={{ fontSize: 12, opacity: 0.85 }}>{subtitle}</div>
               </div>
               {selected && <span className="count-badge">Active</span>}
@@ -427,7 +427,7 @@ export const SyncAndBackupCard: React.FC<{
         <div className="surface-low col-gap-8" style={{ padding: 12 }}>
           <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
             <div>
-              <div style={{ fontWeight: 700, fontSize: 14 }}>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>
                 {isGoogleSignedIn ? 'Connected to Google Cloud' : 'Google Account'}
               </div>
               <div className="muted-text" style={{ fontSize: 12 }}>
@@ -519,7 +519,7 @@ export const SyncAndBackupCard: React.FC<{
       {(settings.syncProvider === 'WEBDAV' || settings.syncProvider === 'CALDAV') && (
         <div className="surface-low row-between" style={{ padding: 12, flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>
               {settings.syncProvider === 'WEBDAV' ? 'WebDAV / Nextcloud Server' : 'CalDAV Server'}
             </div>
             <div className="muted-text" style={{ fontSize: 12 }}>
@@ -545,7 +545,7 @@ export const SyncAndBackupCard: React.FC<{
         <div className="surface-low col-gap-8" style={{ padding: 12 }}>
           <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
             <div>
-              <div style={{ fontWeight: 700, fontSize: 14 }}>Sync Folder</div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>Sync Folder</div>
               <div className="muted-text" style={{ fontSize: 12 }}>
                 {folderAccess === 'none'
                   ? 'No folder chosen yet'
@@ -631,7 +631,7 @@ export const SyncAndBackupCard: React.FC<{
       <div style={{ paddingTop: 10, borderTop: '1px solid var(--card-border)' }} className="col-gap-8">
         <div className="row-between">
           <div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>JSON File Backup</div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>JSON File Backup</div>
             <div className="muted-text" style={{ fontSize: 12 }}>
               {settings.lastBackupMillis
                 ? `Last backup: ${formatDateTimeShort(settings.lastBackupMillis, settings.use24HourFormat)}`
