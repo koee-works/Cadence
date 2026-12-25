@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  CalendarClock,
   Clock,
   List,
   Share2,
@@ -18,6 +19,7 @@ import { EditCompletedLogDialog } from '../components/EditCompletedLogDialog';
 import { ActiveProfileChip } from '../components/ProfileComponents';
 import { TagChipPill } from '../components/TagChipPill';
 import { EventLog, Tag } from '../models/types';
+import { UpcomingRoutinesList } from '../components/UpcomingRoutinesList';
 import { useCadenceStore } from '../store/useCadenceStore';
 import { argbToCssHex } from '../utils/colorCodec';
 import { RoutineIcon } from '../utils/routineIcons';
@@ -37,7 +39,7 @@ interface DailySummaryScreenProps {
   onOpenTagDetail: (id: number) => void;
 }
 
-type DailyViewMode = 'DAY_TIMELINE' | 'CHRONO_FEED';
+type DailyViewMode = 'DAY_TIMELINE' | 'CHRONO_FEED' | 'UPCOMING';
 
 export const DailySummaryScreen: React.FC<DailySummaryScreenProps> = ({
   onOpenProfileManager,
@@ -391,6 +393,16 @@ export const DailySummaryScreen: React.FC<DailySummaryScreenProps> = ({
             <List size={15} />
             Event Feed
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'UPCOMING'}
+            className={`segmented-btn ${viewMode === 'UPCOMING' ? 'active' : ''}`}
+            onClick={() => setViewMode('UPCOMING')}
+          >
+            <CalendarClock size={15} />
+            Upcoming
+          </button>
         </div>
 
         {viewMode === 'DAY_TIMELINE' && (
@@ -434,7 +446,15 @@ export const DailySummaryScreen: React.FC<DailySummaryScreenProps> = ({
       </div>
 
       {/* Main Content */}
-      {viewMode === 'DAY_TIMELINE' ? (
+      {viewMode === 'UPCOMING' ? (
+        <UpcomingRoutinesList
+          routines={uiState.routines}
+          nowMillis={uiState.nowMillis}
+          use24Hour={uiState.settings.use24HourFormat}
+          isToday={isToday}
+          onOpenRoutine={onOpenRoutineDetail}
+        />
+      ) : viewMode === 'DAY_TIMELINE' ? (
         displayedHours.length === 0 ? (
           <EmptyDayCard dayLabel={dayLabel} />
         ) : (

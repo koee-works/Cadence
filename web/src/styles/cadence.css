@@ -650,7 +650,9 @@ button {
 
 .segmented-btn {
   flex: 1;
-  min-height: 40px;
+  min-width: 0;
+  white-space: nowrap;
+  min-height: 44px;
   border: none;
   border-radius: var(--r-pill);
   background: transparent;
@@ -660,7 +662,11 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.segmented-btn svg {
+  flex: none;
 }
 
 .segmented-btn.active {
@@ -879,4 +885,59 @@ button {
   content: '';
   position: absolute;
   inset: -9px 0;
+}
+
+.col-gap-4 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.col-gap-16 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Summary → Upcoming rows: whole row opens the routine. */
+.upcoming-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.upcoming-row:hover {
+  background: var(--surface-high);
+}
+
+.upcoming-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.upcoming-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upcoming-name {
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
