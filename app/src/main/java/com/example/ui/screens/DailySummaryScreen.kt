@@ -30,10 +30,8 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalIconButton
@@ -61,10 +59,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.EventLogEntity
+import com.example.domain.engine.Upcoming
+import com.example.domain.engine.UpcomingFields
+import com.example.domain.engine.UpcomingGroup
 import com.example.ui.components.ActiveProfileChip
 import com.example.ui.components.CollapsibleTimelineEventCard
 import com.example.ui.components.DayHourRow
@@ -76,12 +80,14 @@ import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.util.RoutineIcons
 import com.example.ui.util.TimeFormatters
 import com.example.ui.viewmodel.CadenceUiState
+import com.example.ui.viewmodel.RoutineItemUi
 import kotlinx.coroutines.launch
 import kotlin.math.min
 
 private enum class DailyViewMode {
     DAY_TIMELINE,
     CHRONO_FEED,
+    UPCOMING,
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -134,6 +140,12 @@ fun DailySummaryScreen(
     }
 
     val isToday = uiState.selectedDayOffset == 0
+    val upcomingMinute = uiState.nowMillis / 60_000L
+    val upcomingGroups = remember(uiState.routines, upcomingMinute) {
+        Upcoming.group(uiState.routines, upcomingMinute * 60_000L) { r ->
+            UpcomingFields(r.effectiveDueMillis, r.urgency, r.routine.isActive, r.routine.ruleType, r.routine.name)
+        }
+    }
     val displayedHours = remember(logsByHour, showAllHours, isToday, currentHour) {
         if (showAllHours) {
             (0..23).toList()
@@ -326,42 +338,31 @@ fun DailySummaryScreen(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                        // Text-only segments: three labels with icons don't fit a 360dp phone.
+                        // The selected segment is shown by its fill (and to TalkBack by its state).
+                        val modes = listOf(
+                            Triple(DailyViewMode.DAY_TIMELINE, "24h Day", "mode_day_timeline"),
+                            Triple(DailyViewMode.CHRONO_FEED, "Event Feed", "mode_event_feed"),
+                            Triple(DailyViewMode.UPCOMING, "Upcoming", "mode_upcoming"),
+                        )
                         SingleChoiceSegmentedButtonRow(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            SegmentedButton(
-                                selected = viewMode == DailyViewMode.DAY_TIMELINE,
-                                onClick = { viewMode = DailyViewMode.DAY_TIMELINE },
-                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                                icon = {
-                                    SegmentedButtonDefaults.Icon(active = viewMode == DailyViewMode.DAY_TIMELINE) {
-                                        Icon(
-                                            Icons.Rounded.Schedule,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.testTag("mode_day_timeline"),
-                            ) {
-                                Text("24h Day")
-                            }
-                            SegmentedButton(
-                                selected = viewMode == DailyViewMode.CHRONO_FEED,
-                                onClick = { viewMode = DailyViewMode.CHRONO_FEED },
-                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                icon = {
-                                    SegmentedButtonDefaults.Icon(active = viewMode == DailyViewMode.CHRONO_FEED) {
-                                        Icon(
-                                            Icons.Rounded.ViewAgenda,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.testTag("mode_event_feed"),
-                            ) {
-                                Text("Event Feed")
+                            modes.forEachIndexed { index, (mode, label, tag) ->
+                                SegmentedButton(
+                                    selected = viewMode == mode,
+                                    onClick = { viewMode = mode },
+                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                                    icon = {},
+                                    modifier = Modifier.testTag(tag),
+                                ) {
+                                    Text(
+                                        label,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
 
@@ -424,7 +425,45 @@ fun DailySummaryScreen(
                     }
                 }
 
-                if (viewMode == DailyViewMode.DAY_TIMELINE) {
+                if (viewMode == DailyViewMode.UPCOMING) {
+                    if (!isToday) {
+                        item(key = "upcoming_note") {
+                            Text(
+                                "Upcoming always counts from now, whichever day is selected.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (upcomingGroups.isEmpty()) {
+                        item(key = "upcoming_empty") { UpcomingEmptyCard() }
+                    }
+                    upcomingGroups.forEach { (group, rows) ->
+                        item(key = "upcoming_head_${group.name}") {
+                            Text(
+                                "${group.label} · ${rows.size}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (group == UpcomingGroup.OVERDUE) {
+                                    LocalCadenceColors.current.overdueContent
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier
+                                    .padding(top = 8.dp)
+                                    .semantics { heading() },
+                            )
+                        }
+                        items(rows, key = { "upcoming_${it.routine.id}" }) { item ->
+                            UpcomingRoutineRow(
+                                item = item,
+                                group = group,
+                                nowMillis = uiState.nowMillis,
+                                use24Hour = uiState.settings.use24HourFormat,
+                                onClick = { onOpenRoutineDetail(item.routine.id) },
+                            )
+                        }
+                    }
+                } else if (viewMode == DailyViewMode.DAY_TIMELINE) {
                     if (displayedHours.isEmpty()) {
                         item(key = "empty_active_hours") {
                             EmptyDayCard(dayLabel = dayLabel)
@@ -683,6 +722,109 @@ private fun EmptyDayCard(dayLabel: String) {
             Text(
                 text = "Tap Log Now on any routine to record your day, or switch to Show all 24h to browse the full day schedule.",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+
+/** When the routine is next due, in words that fit its group. Mirrors the web copy. */
+private fun upcomingWhenText(item: RoutineItemUi, group: UpcomingGroup, nowMillis: Long, use24Hour: Boolean): String {
+    val due = item.effectiveDueMillis
+    if (group == UpcomingGroup.WAITING || due == null) {
+        return item.dependsOnRoutine?.let { "After ${it.name}" } ?: "Starts after its next log"
+    }
+    val clock = TimeFormatters.formatClockTime(due, use24Hour)
+    val span = TimeFormatters.formatCountdown(dueAtMillis = due, nowMillis = nowMillis, showSeconds = false)
+        .removePrefix("Overdue ")
+    return when (group) {
+        UpcomingGroup.OVERDUE -> "Due $clock · $span overdue"
+        UpcomingGroup.NEXT_HOUR, UpcomingGroup.LATER_TODAY -> "Due $clock · in $span"
+        UpcomingGroup.TOMORROW -> "Tomorrow · $clock"
+        else -> {
+            val date = java.time.Instant.ofEpochMilli(due).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d"))
+            "$date · $clock"
+        }
+    }
+}
+
+/** One Upcoming row; the whole row opens the routine. */
+@Composable
+private fun UpcomingRoutineRow(
+    item: RoutineItemUi,
+    group: UpcomingGroup,
+    nowMillis: Long,
+    use24Hour: Boolean,
+    onClick: () -> Unit,
+) {
+    val extended = LocalCadenceColors.current
+    val accent = Color(item.routine.colorArgb)
+    val whenText = upcomingWhenText(item, group, nowMillis, use24Hour)
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = extended.cardSurface,
+        border = BorderStroke(1.dp, extended.cardBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { onClick(label = "Open ${item.routine.name}", action = null) }
+            .testTag("upcoming_row_${item.routine.id}"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(shape = CircleShape, color = accent.copy(alpha = 0.16f), modifier = Modifier.size(32.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = RoutineIcons.resolve(item.routine.iconKey),
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    item.routine.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    whenText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (group == UpcomingGroup.OVERDUE) extended.overdueContent else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpcomingEmptyCard() {
+    val extended = LocalCadenceColors.current
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = extended.cardSurface,
+        border = BorderStroke(1.dp, extended.cardBorder),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Nothing coming up", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Routines with a schedule show here with their next due time. On-Demand and paused routines aren’t listed.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

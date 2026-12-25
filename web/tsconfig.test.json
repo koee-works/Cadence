@@ -41,6 +41,8 @@
     "tests/routineStats.test.ts",
     "src/engine/routineStats.ts",
     "tests/scheduleSuggestions.test.ts",
-    "src/engine/scheduleSuggestions.ts"
+    "src/engine/scheduleSuggestions.ts",
+    "tests/upcoming.test.ts",
+    "src/engine/upcoming.ts"
   ]
 }
