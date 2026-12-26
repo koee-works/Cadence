@@ -4,6 +4,14 @@ import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import com.example.ui.theme.MonoFontFamily
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,8 +75,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.EventLogEntity
 import com.example.domain.engine.Upcoming
-import com.example.domain.engine.UpcomingFields
-import com.example.domain.engine.UpcomingGroup
+import com.example.domain.engine.Occurrence
+import com.example.domain.engine.OccurrenceStatus
+import com.example.domain.engine.UpcomingHour
+import com.example.domain.engine.UpcomingRoutine
+import com.example.domain.engine.setTimesSchedule
 import com.example.ui.components.ActiveProfileChip
 import com.example.ui.components.CollapsibleTimelineEventCard
 import com.example.ui.components.DayHourRow
@@ -141,10 +152,29 @@ fun DailySummaryScreen(
 
     val isToday = uiState.selectedDayOffset == 0
     val upcomingMinute = uiState.nowMillis / 60_000L
-    val upcomingGroups = remember(uiState.routines, upcomingMinute) {
-        Upcoming.group(uiState.routines, upcomingMinute * 60_000L) { r ->
-            UpcomingFields(r.effectiveDueMillis, r.urgency, r.routine.isActive, r.routine.ruleType, r.routine.name)
-        }
+    val upcomingHours = remember(uiState.routines, upcomingMinute) {
+        val now = upcomingMinute * 60_000L
+        val occurrences = Upcoming.project(
+            uiState.routines.map { r ->
+                UpcomingRoutine(
+                    id = r.routine.id,
+                    ruleType = r.routine.ruleType,
+                    isActive = r.routine.isActive,
+                    urgency = r.urgency,
+                    dueMillis = r.effectiveDueMillis,
+                    intervalMinutes = r.routine.intervalMinutes,
+                    loopWindowStartMinutes = r.routine.loopWindowStartMinutes,
+                    loopWindowEndMinutes = r.routine.loopWindowEndMinutes,
+                    setTimes = r.routine.setTimesSchedule(),
+                    dependsOnId = r.routine.dependsOnRoutineId,
+                    dependencyDelayMinutes = r.routine.dependencyDelayMinutes,
+                )
+            },
+            now,
+        )
+        Upcoming.hours(occurrences, now)
+    }
+    val routinesById = remember(uiState.routines) { uiState.routines.associateBy { it.routine.id } }
     }
     val displayedHours = remember(logsByHour, showAllHours, isToday, currentHour) {
         if (showAllHours) {
@@ -429,39 +459,39 @@ fun DailySummaryScreen(
                     if (!isToday) {
                         item(key = "upcoming_note") {
                             Text(
-                                "Upcoming always counts from now, whichever day is selected.",
+                                "Upcoming always shows the next 24 hours from now, whichever day is selected.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    if (upcomingGroups.isEmpty()) {
-                        item(key = "upcoming_empty") { UpcomingEmptyCard() }
-                    }
-                    upcomingGroups.forEach { (group, rows) ->
-                        item(key = "upcoming_head_${group.name}") {
-                            Text(
-                                "${group.label} · ${rows.size}",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (group == UpcomingGroup.OVERDUE) {
-                                    LocalCadenceColors.current.overdueContent
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier
-                                    .padding(top = 8.dp)
-                                    .semantics { heading() },
-                            )
+                    upcomingHours.forEach { row ->
+                        if (row.startsNewDay) {
+                            item(key = "upcoming_day_${row.hourStartMillis}") {
+                                UpcomingDayDivider(row.hourStartMillis!!)
+                            }
                         }
-                        items(rows, key = { "upcoming_${it.routine.id}" }) { item ->
-                            UpcomingRoutineRow(
-                                item = item,
-                                group = group,
+                        item(key = "upcoming_hour_${row.hourStartMillis ?: "overdue"}") {
+                            UpcomingHourRow(
+                                row = row,
+                                routinesById = routinesById,
                                 nowMillis = uiState.nowMillis,
                                 use24Hour = uiState.settings.use24HourFormat,
-                                onClick = { onOpenRoutineDetail(item.routine.id) },
+                                onOpenRoutine = onOpenRoutineDetail,
                             )
                         }
+                    }
+                    item(key = "upcoming_footer") {
+                        val nothing = upcomingHours.all { it.occurrences.isEmpty() }
+                        Text(
+                            if (nothing) {
+                                "Nothing due in the next 24 hours. On-Demand and paused routines aren’t shown."
+                            } else {
+                                "Projected times assume each one is logged on time. On-Demand and paused routines aren’t shown."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 } else if (viewMode == DailyViewMode.DAY_TIMELINE) {
                     if (displayedHours.isEmpty()) {
@@ -729,58 +759,170 @@ private fun EmptyDayCard(dayLabel: String) {
 }
 
 
-/** When the routine is next due, in words that fit its group. Mirrors the web copy. */
-private fun upcomingWhenText(item: RoutineItemUi, group: UpcomingGroup, nowMillis: Long, use24Hour: Boolean): String {
-    val due = item.effectiveDueMillis
-    if (group == UpcomingGroup.WAITING || due == null) {
-        return item.dependsOnRoutine?.let { "After ${it.name}" } ?: "Starts after its next log"
+/** "Tomorrow · Sat, Dec 26" where the timeline crosses midnight. */
+@Composable
+private fun UpcomingDayDivider(dayStartMillis: Long) {
+    val date = java.time.Instant.ofEpochMilli(dayStartMillis).atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d"))
+    Text(
+        "Tomorrow · $date",
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .padding(start = 76.dp, top = 8.dp, bottom = 8.dp)
+            .semantics { heading() },
+    )
+}
+
+/** One hour of the Upcoming timeline, laid out like 24h Day: hour gutter, rail, occurrences. */
+@Composable
+private fun UpcomingHourRow(
+    row: UpcomingHour,
+    routinesById: Map<Long, RoutineItemUi>,
+    nowMillis: Long,
+    use24Hour: Boolean,
+    onOpenRoutine: (Long) -> Unit,
+) {
+    val extended = LocalCadenceColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val spine = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    val overdueRow = row.hourStartMillis == null
+    val isNowHour = !overdueRow && row.hourStartMillis!! <= nowMillis && nowMillis < row.hourStartMillis + 3_600_000L
+    val first = row.occurrences.firstOrNull()?.let { routinesById[it.routineId] }
+    val node = when {
+        overdueRow -> extended.overdueContent
+        isNowHour -> primary
+        first != null -> Color(first.routine.colorArgb)
+        else -> MaterialTheme.colorScheme.outlineVariant
     }
-    val clock = TimeFormatters.formatClockTime(due, use24Hour)
-    val span = TimeFormatters.formatCountdown(dueAtMillis = due, nowMillis = nowMillis, showSeconds = false)
-        .removePrefix("Overdue ")
-    return when (group) {
-        UpcomingGroup.OVERDUE -> "Due $clock · $span overdue"
-        UpcomingGroup.NEXT_HOUR, UpcomingGroup.LATER_TODAY -> "Due $clock · in $span"
-        UpcomingGroup.TOMORROW -> "Tomorrow · $clock"
-        else -> {
-            val date = java.time.Instant.ofEpochMilli(due).atZone(java.time.ZoneId.systemDefault())
-                .format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d"))
-            "$date · $clock"
+    val label = if (overdueRow) {
+        "Overdue"
+    } else {
+        val h = java.time.Instant.ofEpochMilli(row.hourStartMillis!!).atZone(java.time.ZoneId.systemDefault()).hour
+        TimeFormatters.formatHourLabel(h, use24Hour)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            modifier = Modifier.width(56.dp).padding(top = 8.dp, end = 8.dp),
+            contentAlignment = Alignment.TopEnd,
+        ) {
+            Text(
+                label,
+                fontFamily = MonoFontFamily,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() },
+                color = when {
+                    overdueRow -> extended.overdueContent
+                    isNowHour -> primary
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+        Box(
+            modifier = Modifier
+                .width(20.dp)
+                .fillMaxHeight()
+                .drawBehind {
+                    val x = size.width / 2f
+                    drawLine(spine, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+                    val y = 16.dp.toPx()
+                    if (isNowHour) drawCircle(primary.copy(alpha = 0.22f), radius = 8.dp.toPx(), center = Offset(x, y))
+                    drawCircle(node, radius = 4.5.dp.toPx(), center = Offset(x, y))
+                },
+        )
+        Column(
+            modifier = Modifier.weight(1f).padding(start = 8.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (isNowHour) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text(
+                            "Now · ${TimeFormatters.formatClockTime(nowMillis, use24Hour)}",
+                            fontFamily = MonoFontFamily,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.weight(1f), thickness = 2.dp, color = primary.copy(alpha = 0.45f))
+                }
+            }
+            row.occurrences.forEach { o ->
+                routinesById[o.routineId]?.let { item ->
+                    UpcomingEventCard(item, o, nowMillis, use24Hour) { onOpenRoutine(item.routine.id) }
+                }
+            }
         }
     }
 }
 
-/** One Upcoming row; the whole row opens the routine. */
+/** One expected occurrence. Projected ones are lighter with a dashed outline: expected, not set. */
 @Composable
-private fun UpcomingRoutineRow(
+private fun UpcomingEventCard(
     item: RoutineItemUi,
-    group: UpcomingGroup,
+    o: Occurrence,
     nowMillis: Long,
     use24Hour: Boolean,
     onClick: () -> Unit,
 ) {
     val extended = LocalCadenceColors.current
     val accent = Color(item.routine.colorArgb)
-    val whenText = upcomingWhenText(item, group, nowMillis, use24Hour)
+    val clock = TimeFormatters.formatClockTime(o.atMillis, use24Hour)
+    val detail = if (o.status == OccurrenceStatus.OVERDUE) {
+        val span = TimeFormatters.formatCountdown(dueAtMillis = o.atMillis, nowMillis = nowMillis, showSeconds = false)
+            .removePrefix("Overdue ")
+        "Due $clock · $span overdue"
+    } else {
+        clock
+    }
+    val outline = when (o.status) {
+        OccurrenceStatus.OVERDUE -> extended.overdueContent
+        else -> extended.cardBorder
+    }
+    val dashed = o.status == OccurrenceStatus.PROJECTED
+    val shape = MaterialTheme.shapes.large
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = extended.cardSurface,
-        border = BorderStroke(1.dp, extended.cardBorder),
+        shape = shape,
+        color = if (dashed) Color.Transparent else extended.cardSurface,
+        border = if (dashed) null else BorderStroke(1.dp, outline),
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (dashed) {
+                    Modifier.drawBehind {
+                        val stroke = Stroke(
+                            width = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                        )
+                        val r = 24.dp.toPx()
+                        drawRoundRect(color = outline, cornerRadius = CornerRadius(r, r), style = stroke)
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .semantics { onClick(label = "Open ${item.routine.name}", action = null) }
-            .testTag("upcoming_row_${item.routine.id}"),
+            .testTag("upcoming_${item.routine.id}_${o.atMillis}"),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(shape = CircleShape, color = accent.copy(alpha = 0.16f), modifier = Modifier.size(32.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = RoutineIcons.resolve(item.routine.iconKey),
+                        RoutineIcons.resolve(item.routine.iconKey),
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier.size(16.dp),
@@ -795,38 +937,28 @@ private fun UpcomingRoutineRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    whenText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (group == UpcomingGroup.OVERDUE) extended.overdueContent else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // Status sits beside the time so the name keeps the whole line.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (o.status == OccurrenceStatus.OVERDUE) extended.overdueContent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val (bg, fg) = when (o.status) {
+                        OccurrenceStatus.OVERDUE -> extended.overdueContainer to extended.overdueContent
+                        OccurrenceStatus.NEXT -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                        OccurrenceStatus.PROJECTED -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Surface(shape = CircleShape, color = bg) {
+                        Text(
+                            o.status.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = fg,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
             }
-            Icon(
-                Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun UpcomingEmptyCard() {
-    val extended = LocalCadenceColors.current
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = extended.cardSurface,
-        border = BorderStroke(1.dp, extended.cardBorder),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Nothing coming up", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                "Routines with a schedule show here with their next due time. On-Demand and paused routines aren’t listed.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
