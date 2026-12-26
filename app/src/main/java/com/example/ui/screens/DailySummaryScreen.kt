@@ -865,6 +865,7 @@ private fun UpcomingHourRow(
 }
 
 /** One expected occurrence. Projected ones are lighter with a dashed outline: expected, not set. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UpcomingEventCard(
     item: RoutineItemUi,
