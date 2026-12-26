@@ -175,7 +175,6 @@ fun DailySummaryScreen(
         Upcoming.hours(occurrences, now)
     }
     val routinesById = remember(uiState.routines) { uiState.routines.associateBy { it.routine.id } }
-    }
     val displayedHours = remember(logsByHour, showAllHours, isToday, currentHour) {
         if (showAllHours) {
             (0..23).toList()
