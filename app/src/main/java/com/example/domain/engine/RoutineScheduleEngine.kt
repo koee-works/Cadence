@@ -1,5 +1,7 @@
 package com.example.domain.engine
 
+import com.example.data.local.entity.AlertQuality
+
 import com.example.data.local.entity.RoutineEntity
 import com.example.data.local.entity.ScheduleRuleType
 import java.util.Calendar
@@ -142,20 +144,50 @@ object RoutineScheduleEngine {
         return (elapsed.toFloat() / total.toFloat()).coerceIn(0f, 1f)
     }
 
+    /**
+     * When a routine's reminder fires. Mirrors computeReminderTriggerMillis in the web engine.
+     *
+     * - The routine's own lead time is used as-is: 0 means at the due time. (The Settings
+     *   default only pre-fills new routines; it used to override 0, so "At due" rang early.)
+     * - A snooze rings when it ends: no lead.
+     * - Quiet hours hold Silent and Standard reminders until they end. Alarms, and snoozes the
+     *   person just asked for, ring anyway.
+     */
     fun computeReminderTriggerMillis(
         dueAtMillis: Long,
-        routineOffsetMinutes: Int,
-        globalDefaultLeadMinutes: Int,
+        offsetMinutes: Int,
+        snoozed: Boolean,
+        alertQuality: AlertQuality,
         quietHoursEnabled: Boolean,
         quietStartMinutes: Int,
         quietEndMinutes: Int,
     ): Long {
-        val lead = if (routineOffsetMinutes > 0) routineOffsetMinutes else globalDefaultLeadMinutes
-        var trigger = dueAtMillis - lead * MILLIS_PER_MINUTE
-        if (quietHoursEnabled) {
-            trigger = deferOutOfQuietHours(trigger, quietStartMinutes, quietEndMinutes)
+        val lead = if (snoozed) 0 else offsetMinutes.coerceAtLeast(0)
+        val trigger = dueAtMillis - lead * MILLIS_PER_MINUTE
+        return if (quietHoursEnabled && !snoozed && alertQuality != AlertQuality.ALARM) {
+            deferOutOfQuietHours(trigger, quietStartMinutes, quietEndMinutes)
+        } else {
+            trigger
         }
-        return trigger
+    }
+
+    /** The reminder time for a routine as it stands, or null when it has nothing due. */
+    fun reminderTriggerFor(
+        routine: RoutineEntity,
+        quietHoursEnabled: Boolean,
+        quietStartMinutes: Int,
+        quietEndMinutes: Int,
+    ): Long? {
+        val due = routine.snoozedUntilMillis ?: routine.nextDueAtMillis ?: return null
+        return computeReminderTriggerMillis(
+            dueAtMillis = due,
+            offsetMinutes = routine.reminderOffsetMinutes,
+            snoozed = routine.snoozedUntilMillis != null,
+            alertQuality = routine.alertQuality,
+            quietHoursEnabled = quietHoursEnabled,
+            quietStartMinutes = quietStartMinutes,
+            quietEndMinutes = quietEndMinutes,
+        )
     }
 
     fun deferOutOfQuietHours(

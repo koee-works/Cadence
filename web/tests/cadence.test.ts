@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   computeDependencyTriggeredDue,
   computeNextDueAfterLog,
+  computeReminderTriggerMillis,
   deferOutOfQuietHours,
   evaluateUrgency,
 } from '../src/engine/scheduleEngine';
@@ -357,4 +358,32 @@ test('applying an At Set Times suggestion restarts the tally but not the suggest
   assert.deepEqual(after.setTimes!.timesMinutes, [460, 1200]);
   assert.equal(after.setTimes!.tallyResetAtMillis, now);
   assert.equal(after.setTimes!.editedAtMillis, before.setTimes!.editedAtMillis);
+});
+
+// ---------------------------------------------------------------------------------------
+// Reminder timing (mirrors ReminderTimingTest.kt)
+
+test('reminders: own lead as-is, snooze at its end, quiet hours spare alarms and snoozes', () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 14, h, m).getTime();
+  const base = {
+    dueAtMillis: at(14, 0),
+    offsetMinutes: 0,
+    snoozed: false,
+    alertQuality: 'STANDARD_NOTIFICATION' as const,
+    quietHoursEnabled: false,
+    quietStartMinutes: 22 * 60,
+    quietEndMinutes: 7 * 60,
+  };
+  // "At due" really is at due, whatever the Settings default.
+  assert.equal(computeReminderTriggerMillis(base), at(14, 0));
+  assert.equal(computeReminderTriggerMillis({ ...base, offsetMinutes: 10 }), at(13, 50));
+  // A snooze rings when it ends, not lead minutes before.
+  assert.equal(computeReminderTriggerMillis({ ...base, offsetMinutes: 10, snoozed: true }), at(14, 0));
+  // Quiet hours 22:00–07:00: a standard reminder at 23:30 waits until 07:00 …
+  const night = { ...base, dueAtMillis: at(23, 30), quietHoursEnabled: true };
+  assert.equal(computeReminderTriggerMillis(night), new Date(2026, 11, 15, 7, 0).getTime());
+  assert.equal(computeReminderTriggerMillis({ ...night, alertQuality: 'SILENT_NOTIFICATION' }), new Date(2026, 11, 15, 7, 0).getTime());
+  // … an alarm, or a snooze, rings on time.
+  assert.equal(computeReminderTriggerMillis({ ...night, alertQuality: 'ALARM' }), at(23, 30));
+  assert.equal(computeReminderTriggerMillis({ ...night, snoozed: true }), at(23, 30));
 });

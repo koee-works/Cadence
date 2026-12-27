@@ -179,8 +179,9 @@ fun RoutineEditorScreen(
     var alertQuality by rememberSaveable(routineId) {
         mutableStateOf(existing?.routine?.alertQuality ?: AlertQuality.STANDARD_NOTIFICATION)
     }
+    // New routines start from the Settings default; after that the routine's own lead is used as-is.
     var reminderOffsetMinutes by rememberSaveable(routineId) {
-        mutableIntStateOf(existing?.routine?.reminderOffsetMinutes ?: 0)
+        mutableIntStateOf(existing?.routine?.reminderOffsetMinutes ?: uiState.settings.defaultLeadMinutes)
     }
     var customReminderText by rememberSaveable(routineId) {
         mutableStateOf(existing?.routine?.customReminderText ?: "")

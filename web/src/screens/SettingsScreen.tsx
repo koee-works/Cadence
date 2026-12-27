@@ -235,7 +235,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
         )}
 
         <div>
-          <span className="field-label">Default Reminder Lead Time</span>
+          <span className="field-label">Lead Time for New Routines</span>
           <div className="wrap-row">
             {LEAD_TIMES.map(([mins, label]) => {
               const selected = settings.defaultLeadMinutes === mins;
@@ -289,7 +289,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfileMan
             <div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>Quiet Hours</div>
               <div className="muted-text" style={{ fontSize: 12 }}>
-                Defer alerts until quiet window ends
+                Holds reminders until the quiet window ends. Alarms still ring.
               </div>
             </div>
             <button

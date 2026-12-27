@@ -36,6 +36,7 @@ import {
 import { FOCUS_PACK_BY_KEY } from '../models/focusPacks';
 import {
   checkAndDispatchDueReminders,
+  stopAlarmTone,
   requestBrowserNotificationPermission,
   sendTestAlertNotification,
 } from '../notifications/browserAlerts';
@@ -329,6 +330,35 @@ export const CadenceProvider: React.FC<{
     }, 1000);
     return () => window.clearInterval(id);
   }, [commitDb, onNavigateToRoutine, showBanner]);
+
+  // Taps on system notifications (public/notification-sw.js): Log Now, Snooze, or open the
+  // routine. From an open window they arrive as a message; otherwise in the URL that opened it.
+  const actionsRef = useRef<{ log: (id: number) => void; snooze: (id: number) => void } | null>(null);
+  useEffect(() => {
+    const handle = (action: string | null, routineId: number | null) => {
+      if (routineId == null || !Number.isFinite(routineId)) return;
+      stopAlarmTone();
+      if (action === 'log') actionsRef.current?.log(routineId);
+      else if (action === 'snooze') actionsRef.current?.snooze(routineId);
+      else onNavigateToRoutine?.(routineId);
+    };
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('notification')) {
+      const routine = params.get('routine');
+      handle(params.get('notification'), routine == null ? null : Number(routine));
+      params.delete('notification');
+      params.delete('routine');
+      const rest = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+    }
+    if (!('serviceWorker' in navigator)) return undefined;
+    const onMessage = (e: MessageEvent) => {
+      const d = e.data as { type?: string; action?: string; routineId?: number } | null;
+      if (d?.type === 'cadence-notification') handle(d.action ?? null, d.routineId ?? null);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [onNavigateToRoutine]);
 
   // Sync localStorage edits from sibling tabs
   useEffect(() => {
@@ -1224,6 +1254,8 @@ export const CadenceProvider: React.FC<{
     selectedDayOffset,
     syncOperationState,
   ]);
+
+  actionsRef.current = { log: (id) => actions.logRoutine(id), snooze: (id) => actions.snoozeRoutine(id) };
 
   const value = useMemo(() => ({ uiState, actions, db }), [uiState, actions, db]);
 

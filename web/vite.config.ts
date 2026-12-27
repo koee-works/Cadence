@@ -30,6 +30,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,woff2}'],
+        // Notification taps (Log Now, Snooze, open) — see public/notification-sw.js.
+        importScripts: ['notification-sw.js'],
         runtimeCaching: [
           {
             // Google Fonts, so the app keeps its typography offline.

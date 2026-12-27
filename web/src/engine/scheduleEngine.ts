@@ -1,4 +1,4 @@
-import { Routine, RoutineUrgency } from '../models/types';
+import { AlertQuality, Routine, RoutineUrgency } from '../models/types';
 
 const MILLIS_PER_MINUTE = 60_000;
 
@@ -156,18 +156,28 @@ export function deferOutOfQuietHours(
   return minuteOfDayOnSameOrNextDay(triggerMillis, quietEndMinutes, addDays);
 }
 
-export function computeReminderTriggerMillis(
-  dueAtMillis: number,
-  routineOffsetMinutes: number,
-  globalDefaultLeadMinutes: number,
-  quietHoursEnabled: boolean,
-  quietStartMinutes: number,
-  quietEndMinutes: number,
-): number {
-  const lead = routineOffsetMinutes > 0 ? routineOffsetMinutes : globalDefaultLeadMinutes;
-  let trigger = dueAtMillis - lead * MILLIS_PER_MINUTE;
-  if (quietHoursEnabled) {
-    trigger = deferOutOfQuietHours(trigger, quietStartMinutes, quietEndMinutes);
+/**
+ * When a routine's reminder fires. Keep in step with RoutineScheduleEngine.kt / .swift.
+ *
+ * - The routine's own lead time is used as-is: 0 means at the due time. (The Settings default
+ *   only pre-fills new routines; it used to override 0, so "At due" rang early.)
+ * - A snooze rings when it ends: no lead.
+ * - Quiet hours hold Silent and Standard reminders until they end. Alarms, and snoozes the
+ *   person just asked for, ring anyway.
+ */
+export function computeReminderTriggerMillis(t: {
+  dueAtMillis: number;
+  offsetMinutes: number;
+  snoozed: boolean;
+  alertQuality: AlertQuality;
+  quietHoursEnabled: boolean;
+  quietStartMinutes: number;
+  quietEndMinutes: number;
+}): number {
+  const lead = t.snoozed ? 0 : Math.max(0, t.offsetMinutes);
+  const trigger = t.dueAtMillis - lead * MILLIS_PER_MINUTE;
+  if (t.quietHoursEnabled && !t.snoozed && t.alertQuality !== 'ALARM') {
+    return deferOutOfQuietHours(trigger, t.quietStartMinutes, t.quietEndMinutes);
   }
   return trigger;
 }

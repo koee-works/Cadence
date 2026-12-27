@@ -11,10 +11,9 @@ import kotlinx.coroutines.launch
 
 class BootRescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action
-        val isBoot = action == Intent.ACTION_BOOT_COMPLETED
-        val isExactAlarmChanged = action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
-        if (!isBoot && !isExactAlarmChanged) return
+        // Boot, exact-alarm permission changes, clock or time-zone changes, and app updates all
+        // leave reminders missing or at the wrong time: set them all again.
+        if (intent.action !in RESCHEDULE_ACTIONS) return
 
         val app = context.applicationContext as? CadenceApplication ?: return
         val pendingResult = goAsync()
@@ -25,5 +24,15 @@ class BootRescheduleReceiver : BroadcastReceiver() {
                 pendingResult.finish()
             }
         }
+    }
+
+    private companion object {
+        val RESCHEDULE_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+        )
     }
 }
