@@ -258,6 +258,8 @@ fun RoutineTimerCard(
     onSnooze: () -> Unit,
     onTagClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** A Suggested Timing suggestion is ready in this routine's details. */
+    suggestionReady: Boolean = false,
 ) {
     val routine = item.routine
     val accent = Color(routine.colorArgb.toULong())
