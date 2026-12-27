@@ -364,4 +364,3 @@ struct SuggestedTimingSection: View {
             .foregroundStyle(.primary)
     }
 }
-}
