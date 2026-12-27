@@ -514,7 +514,13 @@ export function applySuggestion(
     if (r.id !== routineId) return r;
     if (suggestion.kind === 'SET_TIME') {
       return r.setTimes
-        ? { ...r, setTimes: { ...applyTimeSuggestion(r.setTimes, suggestion), editedAtMillis: nowMillis }, updatedAtMillis: nowMillis }
+        ? {
+            ...r,
+            // Restart the missed tally (tallyResetAtMillis), but not the 14-day suggestion wait
+            // (editedAtMillis), so the routine's other suggestions stay (docs/insights.md).
+            setTimes: { ...applyTimeSuggestion(r.setTimes, suggestion), tallyResetAtMillis: nowMillis },
+            updatedAtMillis: nowMillis,
+          }
         : r;
     }
     const changed = { ...r, ...suggestionChanges(suggestion), updatedAtMillis: nowMillis };

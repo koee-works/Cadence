@@ -66,7 +66,14 @@ object ScheduleSuggestions {
     const val EDIT_COOLDOWN_DAYS = 14
     const val DISMISS_DAYS = 30
     private const val AROUND_MINUTES = 15
-    private const val MAX_GAP_INTERVALS = 2.5
+    /**
+     * Gaps longer than this many times the typical (median) gap — a night, a trip — aren't
+     * evidence for an interval. Measured against what you actually do, not the setting, so a
+     * badly set interval can still be corrected.
+     */
+    private const val MAX_GAP_TYPICAL = 2.5
+    /** Recent weeks count most: a sample's weight halves every this many days. */
+    const val RECENCY_HALF_LIFE_DAYS = 21
     private const val MINUTE = 60_000L
     private const val DAY = 86_400_000L
 
@@ -87,6 +94,7 @@ object ScheduleSuggestions {
     private fun shift(
         samples: List<Sample>,
         current: Int,
+        now: Long,
         step: Int,
         minShift: Int,
         relativeSpread: Boolean = false,
@@ -100,10 +108,13 @@ object ScheduleSuggestions {
             trace += Outcome.Few(samples.size, spanDays, unit)
             return null
         }
+        // Median and spread lean towards recent weeks, so a routine that's changing is followed
+        // sooner; the counts (gates and "around N of M") stay plain.
         val sorted = samples.map { it.value }.sorted()
-        val median = percentile(sorted, 0.5)
+        val weighted = samples.map { it.value to recencyWeight(it.at, now) }
+        val median = weightedPercentile(weighted, 0.5)
         val spreadLimit = if (relativeSpread) maxOf(MAX_SPREAD_MINUTES.toDouble(), median / 2) else MAX_SPREAD_MINUTES.toDouble()
-        if (percentile(sorted, 0.75) - percentile(sorted, 0.25) > spreadLimit) {
+        if (weightedPercentile(weighted, 0.75) - weightedPercentile(weighted, 0.25) > spreadLimit) {
             trace += Outcome.Spread
             return null
         }
@@ -114,6 +125,31 @@ object ScheduleSuggestions {
         }
         val tolerance = aroundTolerance(to)
         return Shift(to, sorted.size, sorted.count { abs(it - to) <= tolerance }, spanDays)
+    }
+
+    private fun recencyWeight(at: Long, now: Long): Double =
+        Math.pow(0.5, (now - at).coerceAtLeast(0L).toDouble() / DAY / RECENCY_HALF_LIFE_DAYS)
+
+    /**
+     * Percentile of (value, weight) pairs. Generalises the linear (type 7) [percentile]: with
+     * equal weights it gives exactly the same answer. Mirrors weightedPercentile in the TS engine.
+     */
+    fun weightedPercentile(items: List<Pair<Double, Double>>, p: Double): Double {
+        if (items.isEmpty()) return 0.0
+        if (items.size == 1) return items[0].first
+        val sorted = items.sortedBy { it.first }
+        val total = sorted.sumOf { it.second }
+        val span = total - sorted.last().second
+        if (span <= 0) return sorted.last().first
+        var below = 0.0
+        val pos = sorted.map { x -> (below / span).also { below += x.second } }
+        for (i in 1 until sorted.size) {
+            if (p <= pos[i]) {
+                val f = if (pos[i] == pos[i - 1]) 0.0 else (p - pos[i - 1]) / (pos[i] - pos[i - 1])
+                return sorted[i - 1].first + (sorted[i].first - sorted[i - 1].first) * f
+            }
+        }
+        return sorted.last().first
     }
 
     private fun percentile(sorted: List<Double>, p: Double): Double {
@@ -141,7 +177,7 @@ object ScheduleSuggestions {
         }
         val times = schedule.timesMinutes.distinct().sorted()
         return times.mapNotNull { t ->
-            val s = shift(byTime[t].orEmpty(), 0, 5, MIN_SHIFT_MINUTES, unit = SampleUnit.LOGS, trace = trace) ?: return@mapNotNull null
+            val s = shift(byTime[t].orEmpty(), 0, now, 5, MIN_SHIFT_MINUTES, unit = SampleUnit.LOGS, trace = trace) ?: return@mapNotNull null
             val to = wrap(t + s.to)
             // Don't land on or cross another of the routine's times.
             if (times.any { it != t && (it == to || (t < it) != (to < it)) }) {
@@ -153,19 +189,20 @@ object ScheduleSuggestions {
         }
     }
 
-    private fun intervalSuggestion(routine: RoutineEntity, logs: List<Long>, sameDayOnly: Boolean, minimum: Int, zone: ZoneId, trace: MutableList<Outcome>): TimeSuggestion? {
+    private fun intervalSuggestion(routine: RoutineEntity, logs: List<Long>, sameDayOnly: Boolean, minimum: Int, now: Long, zone: ZoneId, trace: MutableList<Outcome>): TimeSuggestion? {
         val current = routine.intervalMinutes.coerceAtLeast(1)
-        val samples = mutableListOf<Sample>()
+        val gaps = mutableListOf<Sample>()
         for (i in 1 until logs.size) {
             if (sameDayOnly && dayOf(logs[i], zone) != dayOf(logs[i - 1], zone)) continue
-            val gap = (logs[i] - logs[i - 1]).toDouble() / MINUTE
-            if (gap > current * MAX_GAP_INTERVALS) continue
-            samples += Sample(gap, logs[i])
+            gaps += Sample((logs[i] - logs[i - 1]).toDouble() / MINUTE, logs[i])
         }
+        val typical = percentile(gaps.map { it.value }.sorted(), 0.5)
+        val samples = gaps.filter { it.value <= typical * MAX_GAP_TYPICAL }
         val median = if (samples.isEmpty()) current.toDouble() else percentile(samples.map { it.value }.sorted(), 0.5)
         val s = shift(
             samples,
             current,
+            now,
             step = if (median < 120) 5 else 15,
             minShift = maxOf(MIN_SHIFT_MINUTES, (current * 0.1).roundToInt()),
             relativeSpread = true,
@@ -180,11 +217,11 @@ object ScheduleSuggestions {
         return TimeSuggestion("${routine.syncUuid}:INTERVAL", SuggestionKind.INTERVAL, current, s.to, s.matched, s.around, s.spanDays)
     }
 
-    private fun loopStartSuggestion(routine: RoutineEntity, logs: List<Long>, zone: ZoneId, trace: MutableList<Outcome>): TimeSuggestion? {
+    private fun loopStartSuggestion(routine: RoutineEntity, logs: List<Long>, now: Long, zone: ZoneId, trace: MutableList<Outcome>): TimeSuggestion? {
         val firstByDay = linkedMapOf<java.time.LocalDate, Long>()
         for (t in logs) firstByDay.putIfAbsent(dayOf(t, zone), t)
         val samples = firstByDay.values.map { Sample(minuteOfDay(it, zone).toDouble(), it) }
-        val s = shift(samples, routine.loopWindowStartMinutes, 5, MIN_SHIFT_MINUTES, unit = SampleUnit.DAYS, trace = trace) ?: return null
+        val s = shift(samples, routine.loopWindowStartMinutes, now, 5, MIN_SHIFT_MINUTES, unit = SampleUnit.DAYS, trace = trace) ?: return null
         // Keep at least one interval inside the window.
         if (s.to + maxOf(15, routine.intervalMinutes) > routine.loopWindowEndMinutes) {
             trace += Outcome.Fits
@@ -193,7 +230,7 @@ object ScheduleSuggestions {
         return TimeSuggestion("${routine.syncUuid}:LOOP_START", SuggestionKind.LOOP_START, routine.loopWindowStartMinutes, s.to, s.matched, s.around, s.spanDays)
     }
 
-    private fun delaySuggestion(routine: RoutineEntity, logs: List<Long>, parentLogMillis: List<Long>, from: Long, trace: MutableList<Outcome>): TimeSuggestion? {
+    private fun delaySuggestion(routine: RoutineEntity, logs: List<Long>, parentLogMillis: List<Long>, from: Long, now: Long, trace: MutableList<Outcome>): TimeSuggestion? {
         val parents = parentLogMillis.filter { it >= from }.sorted()
         // Each prerequisite log and the first log after it, before the next prerequisite log.
         val samples = mutableListOf<Sample>()
@@ -205,7 +242,7 @@ object ScheduleSuggestions {
             if (logs[li] < next) samples += Sample((logs[li] - parents[p]).toDouble() / MINUTE, logs[li])
         }
         val current = routine.dependencyDelayMinutes.coerceAtLeast(0)
-        val s = shift(samples, current, 5, MIN_SHIFT_MINUTES, unit = SampleUnit.CHAINS, trace = trace) ?: return null
+        val s = shift(samples, current, now, 5, MIN_SHIFT_MINUTES, unit = SampleUnit.CHAINS, trace = trace) ?: return null
         return TimeSuggestion("${routine.syncUuid}:DELAY", SuggestionKind.DELAY, current, s.to.coerceAtLeast(0), s.matched, s.around, s.spanDays)
     }
 
@@ -235,12 +272,12 @@ object ScheduleSuggestions {
         val trace = mutableListOf<Outcome>()
         val all = when (routine.ruleType) {
             ScheduleRuleType.SET_TIMES -> schedule?.let { setTimeSuggestions(routine, it, logs, from, nowMillis, zone, trace) }.orEmpty()
-            ScheduleRuleType.AFTER_COMPLETION -> listOfNotNull(intervalSuggestion(routine, logs, false, 5, zone, trace))
+            ScheduleRuleType.AFTER_COMPLETION -> listOfNotNull(intervalSuggestion(routine, logs, false, 5, nowMillis, zone, trace))
             ScheduleRuleType.DAILY_LOOP -> listOfNotNull(
-                loopStartSuggestion(routine, logs, zone, trace),
-                intervalSuggestion(routine, logs, true, 15, zone, trace),
+                loopStartSuggestion(routine, logs, nowMillis, zone, trace),
+                intervalSuggestion(routine, logs, true, 15, nowMillis, zone, trace),
             )
-            ScheduleRuleType.AFTER_DEPENDENCY -> listOfNotNull(delaySuggestion(routine, logs, parentLogMillis, from, trace))
+            ScheduleRuleType.AFTER_DEPENDENCY -> listOfNotNull(delaySuggestion(routine, logs, parentLogMillis, from, nowMillis, trace))
             ScheduleRuleType.MANUAL_ONLY -> emptyList()
         }
         return Evaluation(all, trace, null)

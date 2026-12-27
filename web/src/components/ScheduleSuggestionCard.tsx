@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import {
   MIN_MATCHED_LOGS,
@@ -6,9 +6,10 @@ import {
   SUGGESTION_LOOKBACK_DAYS,
   TimeSuggestion,
   TimingStatus,
-  timingStatus,
 } from '../engine/scheduleSuggestions';
-import { EventLog, Routine } from '../models/types';
+import { Routine } from '../models/types';
+import { argbToCssHex, argbWithAlpha } from '../utils/colorCodec';
+import { readableOn } from '../utils/suggestedTiming';
 import { formatDurationMinutes, formatMinuteOfDay } from '../utils/timeFormatters';
 
 /** The new value, formatted: a time of day or a duration. */
@@ -84,7 +85,7 @@ export function timingStatusText(status: TimingStatus): string | null {
     case 'collecting': {
       const what = { logs: 'logs', gaps: 'gaps between logs', days: 'days logged', chains: 'logs after its prerequisite' }[status.unit];
       const days = status.spanDays === 1 ? 'day' : 'days';
-      const gapNote = status.unit === 'gaps' ? ' Gaps longer than 2.5× the interval, like overnight, don’t count.' : '';
+      const gapNote = status.unit === 'gaps' ? ' Gaps much longer than usual, like overnight, don’t count.' : '';
       return `Cadence needs ${MIN_MATCHED_LOGS} ${what} over ${MIN_SPAN_DAYS} days to suggest a better time. So far: ${status.samples}, over ${status.spanDays} ${days}.${gapNote}`;
     }
     case 'varies':
@@ -94,100 +95,137 @@ export function timingStatusText(status: TimingStatus): string | null {
   }
 }
 
+/** What a suggestion changes, as a short label: "Interval", "8:00 AM time", … */
+export function suggestionSubject(s: TimeSuggestion, use24Hour: boolean, parentName: string | null): string {
+  switch (s.kind) {
+    case 'SET_TIME':
+      return `${formatMinuteOfDay(s.fromMinutes, use24Hour)} time`;
+    case 'INTERVAL':
+      return 'Interval';
+    case 'LOOP_START':
+      return 'Loop start';
+    case 'DELAY':
+      return `Delay after ${parentName ?? 'its prerequisite'}`;
+  }
+}
+
+/** The current value, formatted like suggestionTarget. */
+function suggestionCurrent(s: TimeSuggestion, use24Hour: boolean): string {
+  if (s.kind === 'SET_TIME' || s.kind === 'LOOP_START') return formatMinuteOfDay(s.fromMinutes, use24Hour);
+  return s.kind === 'DELAY' && s.fromMinutes === 0 ? 'No delay' : formatDurationMinutes(s.fromMinutes);
+}
+
+/** The same change, reversed: what Undo applies. */
+export function reverseSuggestion(s: TimeSuggestion): TimeSuggestion {
+  return { ...s, fromMinutes: s.toMinutes, toMinutes: s.fromMinutes };
+}
+
 /**
- * Suggested Timing for a routine: suggestion cards with their evidence, or one row that
- * says why there's nothing to suggest right now. On-Demand routines show nothing.
+ * Suggested Timing in a routine's details: one section, tinted with the routine's colour.
+ * Shows each suggestion (before → after, evidence, Apply / Hide), or why there's none, and
+ * an Undo line for anything applied while you're here. On-Demand routines show nothing.
  */
-export const ScheduleSuggestionCards: React.FC<{
+export const SuggestedTimingSection: React.FC<{
   routine: Routine;
-  logs: EventLog[];
-  parentLogs: EventLog[];
+  status: TimingStatus;
   parentName: string | null;
-  dismissed: Record<string, number>;
-  scheduleEditedAtMillis: number | null;
-  nowMillis: number;
   use24Hour: boolean;
-  isOwner: boolean;
   onApply: (s: TimeSuggestion) => void;
   onDismiss: (s: TimeSuggestion) => void;
   onShowAgain: (keys: string[]) => void;
-}> = ({ routine, logs, parentLogs, parentName, dismissed, scheduleEditedAtMillis, nowMillis, use24Hour, isOwner, onApply, onDismiss, onShowAgain }) => {
-  const minute = Math.floor(nowMillis / 60_000);
-  const status = useMemo(
-    () =>
-      timingStatus(
-        {
-          routine,
-          logMillis: logs.map((l) => l.loggedAtMillis),
-          parentLogMillis: parentLogs.map((l) => l.loggedAtMillis),
-          nowMillis: minute * 60_000,
-          dismissed,
-          scheduleEditedAtMillis,
-        },
-        { isOwner, isActive: routine.isActive },
-      ),
-    [routine, logs, parentLogs, dismissed, scheduleEditedAtMillis, minute, isOwner],
-  );
+}> = ({ routine, status, parentName, use24Hour, onApply, onDismiss, onShowAgain }) => {
+  // Changes applied on this visit, newest first, so each can be undone.
+  const [applied, setApplied] = useState<TimeSuggestion[]>([]);
   if (status.kind === 'noSchedule') return null;
 
-  if (status.kind !== 'suggestions') {
-    return (
-      <div className="card col-gap-8" style={{ padding: 16 }} role="region" aria-label="Suggested timing">
-        <div className="row-gap-8">
-          <Sparkles size={18} color="var(--on-surface-variant)" style={{ flex: 'none' }} />
-          <span style={{ fontSize: 14, fontWeight: 600 }}>Suggested Timing</span>
-        </div>
-        <span style={{ fontSize: 14, maxWidth: '70ch' }}>{timingStatusText(status)}</span>
-        <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <span className="muted-text" style={{ fontSize: 12 }}>
-            Looks at your logs from the last {SUGGESTION_LOOKBACK_DAYS} days.
-          </span>
-          {status.kind === 'hidden' && (
-            <button type="button" className="btn btn-sm btn-tonal choice-chip" onClick={() => onShowAgain(status.keys)}>
-              Show Again
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const accent = argbToCssHex(routine.colorArgb);
+  const onAccent = readableOn(accent);
+  const statusText = status.kind === 'suggestions' ? null : timingStatusText(status);
 
   return (
-    <>
-      {status.suggestions.map((s) => {
-        const t = suggestionText(s, use24Hour, parentName);
-        return (
-          <div
-            key={s.key}
-            className="card col-gap-12"
-            style={{ padding: 16, borderColor: 'var(--primary)' }}
-            role="region"
-            aria-label="Schedule suggestion"
+    <section
+      className="timing-section"
+      aria-labelledby="suggested-timing-title"
+      style={{
+        background: argbWithAlpha(routine.colorArgb, 0.14),
+        borderColor: argbWithAlpha(routine.colorArgb, 0.4),
+      }}
+    >
+      <div className="timing-header">
+        <Sparkles size={18} color={accent} aria-hidden="true" />
+        <h3 id="suggested-timing-title">Suggested Timing</h3>
+      </div>
+
+      {applied.map((s) => (
+        <div key={`applied-${s.key}-${s.toMinutes}`} className="timing-applied" role="status">
+          <span>
+            {suggestionSubject(s, use24Hour, parentName)} changed to <strong>{suggestionTarget(s, use24Hour)}</strong>.
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm btn-text choice-chip"
+            onClick={() => {
+              onApply(reverseSuggestion(s));
+              setApplied((list) => list.filter((x) => x !== s));
+            }}
           >
-            <div className="row-gap-8" style={{ alignItems: 'flex-start' }}>
-              <Sparkles size={18} color="var(--primary)" style={{ flex: 'none', marginTop: 2 }} />
-              <div className="col-gap-8">
-                <span style={{ fontSize: 14 }}>
-                  {t.lead}
-                  <strong style={{ fontWeight: 600 }}>{t.value}</strong>
-                  {t.rest}
-                </span>
-                <span className="muted-text" style={{ fontSize: 12 }}>
-                  {t.note}
-                </span>
+            Undo
+          </button>
+        </div>
+      ))}
+
+      {status.kind === 'suggestions' &&
+        status.suggestions.map((s) => {
+          const t = suggestionText(s, use24Hour, parentName);
+          return (
+            <div key={s.key} className="timing-item">
+              <span className="timing-subject">{suggestionSubject(s, use24Hour, parentName)}</span>
+              <div className="timing-change" aria-label={`From ${suggestionCurrent(s, use24Hour)} to ${suggestionTarget(s, use24Hour)}`}>
+                <span className="timing-from">{suggestionCurrent(s, use24Hour)}</span>
+                <span aria-hidden="true" className="timing-arrow">→</span>
+                <span className="timing-to">{suggestionTarget(s, use24Hour)}</span>
+              </div>
+              <p className="timing-body">
+                {t.lead}
+                <strong>{t.value}</strong>
+                {t.rest}
+              </p>
+              <div className="timing-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm choice-chip timing-apply"
+                  style={{ background: accent, color: onAccent }}
+                  onClick={() => {
+                    onApply(s);
+                    setApplied((list) => [s, ...list]);
+                  }}
+                >
+                  {t.button}
+                </button>
+                <button type="button" className="btn btn-sm btn-text choice-chip" onClick={() => onDismiss(s)}>
+                  Hide for 30 Days
+                </button>
               </div>
             </div>
-            <div className="row-gap-8" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn-sm btn-text choice-chip" onClick={() => onDismiss(s)}>
-                Hide for 30 Days
-              </button>
-              <button type="button" className="btn btn-sm btn-primary choice-chip" onClick={() => onApply(s)}>
-                {t.button}
+          );
+        })}
+
+      {statusText && (
+        <div className="timing-item">
+          <p className="timing-body">{statusText}</p>
+          {status.kind === 'hidden' && (
+            <div className="timing-actions">
+              <button type="button" className="btn btn-sm btn-tonal choice-chip" onClick={() => onShowAgain(status.keys)}>
+                Show Again
               </button>
             </div>
-          </div>
-        );
-      })}
-    </>
+          )}
+        </div>
+      )}
+
+      <p className="timing-footer">
+        Based on your logs from the last {SUGGESTION_LOOKBACK_DAYS} days. Recent weeks count most.
+      </p>
+    </section>
   );
 };

@@ -207,63 +207,61 @@ func suggestionTarget(_ s: TimeSuggestion, use24Hour: Bool) -> String {
 }
 
 /// A smart schedule suggestion with its evidence, Apply and Not now.
-struct ScheduleSuggestionRow: View {
-    let suggestion: TimeSuggestion
-    let parentName: String?
-    let use24Hour: Bool
-    let onApply: () -> Void
-    let onDismiss: () -> Void
-
-    private var text: (message: String, button: String, note: String) {
-        let s = suggestion
-        let to = suggestionTarget(s, use24Hour: use24Hour)
-        func time(_ m: Int) -> String { TimeFormatters.formatMinuteOfDay(m, use24Hour: use24Hour) }
-        func dur(_ m: Int) -> String { m == 0 ? "no delay" : TimeFormatters.formatDurationMinutes(m) }
-        let samples = s.kind == .loopStart ? "days" : s.kind == .interval ? "gaps between logs" : "logs"
-        let base = "Based on \(s.matched) \(samples) over \(s.spanDays) days."
-        switch s.kind {
-        case .setTime:
-            return ("You've logged this around **\(to)** on \(s.around) of the last \(s.matched) times. Move the \(time(s.fromMinutes)) time to \(to)?",
-                    "Move to \(to)", "\(base) The missed tally starts again from the change.")
-        case .interval:
-            return ("Your logs are typically **\(to) apart** (\(s.around) of the last \(s.matched)). Change the interval from \(dur(s.fromMinutes)) to \(to)?",
-                    "Set to \(to)", base)
-        case .loopStart:
-            return ("Your first log of the day is usually around **\(to)** (\(s.around) of the last \(s.matched) days). Start the loop at \(to) instead of \(time(s.fromMinutes))?",
-                    "Start at \(to)", base)
-        case .delay:
-            return ("You've usually logged this **\(to) after \(parentName ?? "its prerequisite")** (\(s.around) of the last \(s.matched)). Change the delay from \(dur(s.fromMinutes)) to \(to)?",
-                    "Set to \(to)", base)
-        }
-    }
-
-    var body: some View {
-        let t = text
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "sparkles").foregroundStyle(.tint)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(.init(t.message))
-                    Text(t.note).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            HStack {
-                Spacer()
-                Button("Hide for 30 Days", action: onDismiss).buttonStyle(.borderless)
-                Button(t.button, action: onApply).buttonStyle(.borderedProminent)
-            }
-        }
-        .padding(.vertical, 4)
+/// What a suggestion says and its button: the evidence first, then the change.
+func suggestionMessage(_ s: TimeSuggestion, use24Hour: Bool, parentName: String?) -> (message: String, button: String) {
+    let to = suggestionTarget(s, use24Hour: use24Hour)
+    func time(_ m: Int) -> String { TimeFormatters.formatMinuteOfDay(m, use24Hour: use24Hour) }
+    func dur(_ m: Int) -> String { m == 0 ? "no delay" : TimeFormatters.formatDurationMinutes(m) }
+    switch s.kind {
+    case .setTime:
+        return ("You've logged this around **\(to)** on \(s.around) of the last \(s.matched) times. Move the \(time(s.fromMinutes)) time to \(to)?", "Move to \(to)")
+    case .interval:
+        return ("Your logs are typically **\(to) apart** (\(s.around) of the last \(s.matched)). Change the interval from \(dur(s.fromMinutes)) to \(to)?", "Set to \(to)")
+    case .loopStart:
+        return ("Your first log of the day is usually around **\(to)** (\(s.around) of the last \(s.matched) days). Start the loop at \(to) instead of \(time(s.fromMinutes))?", "Start at \(to)")
+    case .delay:
+        return ("You've usually logged this **\(to) after \(parentName ?? "its prerequisite")** (\(s.around) of the last \(s.matched)). Change the delay from \(dur(s.fromMinutes)) to \(to)?", "Set to \(to)")
     }
 }
 
+/// What a suggestion changes, as a short label. Mirrors the web and Android.
+func suggestionSubject(_ s: TimeSuggestion, use24Hour: Bool, parentName: String?) -> String {
+    switch s.kind {
+    case .setTime: return "\(TimeFormatters.formatMinuteOfDay(s.fromMinutes, use24Hour: use24Hour)) time"
+    case .interval: return "Interval"
+    case .loopStart: return "Loop start"
+    case .delay: return "Delay after \(parentName ?? "its prerequisite")"
+    }
+}
 
-/// The Suggested Timing row when there's nothing to apply: why, and Show Again for hidden ones.
-/// Copy mirrors the web and Android rows.
+private func suggestionCurrent(_ s: TimeSuggestion, use24Hour: Bool) -> String {
+    switch s.kind {
+    case .setTime, .loopStart: return TimeFormatters.formatMinuteOfDay(s.fromMinutes, use24Hour: use24Hour)
+    case .delay where s.fromMinutes == 0: return "No delay"
+    default: return TimeFormatters.formatDurationMinutes(s.fromMinutes)
+    }
+}
+
+extension TimeSuggestion {
+    /// The same change, reversed: what Undo applies.
+    var reversed: TimeSuggestion {
+        TimeSuggestion(key: key, kind: kind, fromMinutes: toMinutes, toMinutes: fromMinutes, matched: matched, around: around, spanDays: spanDays)
+    }
+}
+
+/// Suggested Timing in a routine's details: one section, tinted with the routine's colour.
+/// Shows each suggestion (before → after, evidence, Apply / Hide), or why there's none, and an
+/// Undo row for anything applied while you're here. Mirrors the web and Android sections.
 struct SuggestedTimingSection: View {
-    let text: String
     let timing: TimingStatus
+    let accent: Color
+    let parentName: String?
+    let use24Hour: Bool
+    let onApply: (TimeSuggestion) -> Void
+    let onDismiss: (TimeSuggestion) -> Void
     let onShowAgain: ([String]) -> Void
+    /// Changes applied on this visit, newest first, so each can be undone.
+    @State private var applied: [TimeSuggestion] = []
 
     static func text(for status: TimingStatus) -> String? {
         let date: (Int64) -> String = { millis in
@@ -288,7 +286,7 @@ struct SuggestedTimingSection: View {
             case .days: what = "days logged"
             case .chains: what = "logs after its prerequisite"
             }
-            let gapNote = unit == .gaps ? " Gaps longer than 2.5× the interval, like overnight, don’t count." : ""
+            let gapNote = unit == .gaps ? " Gaps much longer than usual, like overnight, don’t count." : ""
             return "Cadence needs \(ScheduleSuggestions.minMatchedLogs) \(what) over \(ScheduleSuggestions.minSpanDays) days to suggest a better time. "
                 + "So far: \(samples), over \(spanDays) \(spanDays == 1 ? "day" : "days").\(gapNote)"
         case .varies:
@@ -299,15 +297,71 @@ struct SuggestedTimingSection: View {
     }
 
     var body: some View {
-        Section {
-            Text(text)
-            if case let .hidden(_, keys) = timing {
-                Button("Show Again") { onShowAgain(keys) }
+        if timing != .noSchedule {
+            Section {
+                ForEach(applied, id: \.self) { s in
+                    HStack {
+                        Text(.init("\(suggestionSubject(s, use24Hour: use24Hour, parentName: parentName)) changed to **\(suggestionTarget(s, use24Hour: use24Hour))**."))
+                        Spacer()
+                        Button("Undo") {
+                            onApply(s.reversed)
+                            applied.removeAll { $0 == s }
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.primary)
+                    }
+                }
+                if case let .suggestions(list) = timing {
+                    ForEach(list) { s in
+                        let m = suggestionMessage(s, use24Hour: use24Hour, parentName: parentName)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(suggestionSubject(s, use24Hour: use24Hour, parentName: parentName))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(suggestionCurrent(s, use24Hour: use24Hour)).strikethrough().foregroundStyle(.secondary)
+                                Text("→").foregroundStyle(.secondary)
+                                Text(suggestionTarget(s, use24Hour: use24Hour)).font(.title2.weight(.semibold))
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("From \(suggestionCurrent(s, use24Hour: use24Hour)) to \(suggestionTarget(s, use24Hour: use24Hour))")
+                            Text(.init(m.message)).font(.subheadline)
+                            ViewThatFits {
+                                HStack(spacing: 8) { applyButton(s, m.button); hideButton(s) }
+                                VStack(alignment: .leading, spacing: 8) { applyButton(s, m.button); hideButton(s) }
+                            }
+                            .padding(.top, 4)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                } else if let text = Self.text(for: timing) {
+                    Text(text)
+                    if case let .hidden(_, keys) = timing {
+                        Button("Show Again") { onShowAgain(keys) }
+                    }
+                }
+            } header: {
+                Label("Suggested Timing", systemImage: "sparkles").foregroundStyle(accent)
+            } footer: {
+                Text("Based on your logs from the last \(ScheduleSuggestions.lookbackDays) days. Recent weeks count most.")
             }
-        } header: {
-            Label("Suggested Timing", systemImage: "sparkles")
-        } footer: {
-            Text("Looks at your logs from the last \(ScheduleSuggestions.lookbackDays) days.")
+            .listRowBackground(accent.opacity(0.14))
         }
     }
+
+    private func applyButton(_ s: TimeSuggestion, _ title: String) -> some View {
+        Button(title) {
+            onApply(s)
+            applied.insert(s, at: 0)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(accent)
+    }
+
+    private func hideButton(_ s: TimeSuggestion) -> some View {
+        Button("Hide for 30 Days") { onDismiss(s) }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.primary)
+    }
+}
 }

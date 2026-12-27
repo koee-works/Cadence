@@ -42,7 +42,7 @@ Suggestions are explained, never applied silently: "You've logged this around **
 | Rule | What's suggested | From |
 | --- | --- | --- |
 | At Set Times | Move a time to when it's actually done | Median log time per slot, and its spread |
-| From Logged Event | A new interval | Median gap between logs (gaps over 2.5 intervals, like nights, left out) |
+| From Logged Event | A new interval | Median gap between logs (gaps over 2.5× your typical gap, like nights, left out) |
 | Loop in Day | A new start time, and a new interval | Typical first log of the day; median gap within a day |
 | Dependent Chain | A new delay | Median time from each prerequisite log to the first log after it |
 | On-Demand | Nothing: there's no schedule | |
@@ -54,6 +54,12 @@ as on the end.
 When a suggestion appears:
 - **Enough data:** at least 10 samples (logs, gaps, days or chains) over at least 14 days, in the
   last 60 days.
+- **Long gaps:** a gap counts unless it's over 2.5× your *typical* (median) gap. It used to be
+  2.5× the current setting, which meant a badly set interval (set 1h, really 3h) threw out every
+  real gap and could never be corrected.
+- **Recent weeks count most:** the median and spread are weighted so a sample's weight halves every
+  21 days. A routine that's changing (a baby's feeds stretching) is followed sooner. The counts
+  (10 samples, "around N of M") stay plain.
 - **A real difference:** median at least 15 minutes from the current setting (and at least 10%
   of an interval), rounded to 5 minutes (15 for intervals of 2 hours or more).
 - **Consistency:** the middle 50% of samples fall within 45 minutes (or half the typical interval,
@@ -63,12 +69,23 @@ When a suggestion appears:
   other rules know only on the device that made the change. Applying a suggestion doesn't start
   this wait, so a routine's other suggestions stay.
 
-**Suggested Timing row.** When there's nothing to apply, the routine detail still shows a
-Suggested Timing row saying why, so the feature is never invisible: paused; owner only (shared
-profiles); schedule changed recently (and when checking resumes); hidden (with **Show Again**);
-still collecting (progress towards 10 samples over 14 days); timing varies too much; or the
-schedule already matches. On-Demand routines show no row. The engines' `timingStatus` returns
-this, with the same cases on each platform.
+**Suggested Timing section.** One section in the routine's details, tinted with the routine's
+own colour, on every platform. Each suggestion shows what it changes ("Interval"), the change
+("1h → 3h", new value large), the evidence, then **Apply** (filled in the routine colour) and
+**Hide for 30 Days**. Applying adds a line saying what changed, with **Undo** (which applies the
+reverse change) for as long as you stay on the page. When there's nothing to apply it says why,
+so the feature is never invisible: paused; owner only (shared profiles); schedule changed recently
+(and when checking resumes); hidden (with **Show Again**); still collecting (progress towards 10
+samples over 14 days); timing varies too much; or the schedule already matches. On-Demand
+routines show no section. The engines' `timingStatus` returns this, with the same cases on each
+platform.
+
+Applying an At Set Times suggestion restarts the missed tally (`tallyResetAtMillis`) rather than
+marking the schedule edited, so it doesn't start the 14-day wait and the routine's other times
+keep their suggestions.
+
+**Hint on Today.** A routine with a suggestion ready shows a small sparkle in its colour beside
+its name on the Today page. It uses the same check as the section.
 
 These are plain statistics (medians and percentiles), so every suggestion can show its
 evidence. Learned models can come later if the simple version proves too blunt.

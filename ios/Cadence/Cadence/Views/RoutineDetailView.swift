@@ -97,29 +97,20 @@ struct RoutineDetailView: View {
                 }
             }
 
-            let timing = store.timingStatus(for: routine)
-            if let text = SuggestedTimingSection.text(for: timing) {
-                SuggestedTimingSection(text: text, timing: timing) { keys in
-                    store.settings.showSuggestionsAgain(keys)
-                }
-            }
-
-            ForEach(store.suggestions(for: routine)) { suggestion in
-                Section {
-                    ScheduleSuggestionRow(
-                        suggestion: suggestion,
-                        parentName: routine.dependsOnSyncUuid.flatMap { store.routinesByUuid[$0]?.name },
-                        use24Hour: store.settings.use24HourFormat,
-                        onApply: { store.applySuggestion(suggestion, to: routine.syncUuid) },
-                        onDismiss: {
-                            store.settings.dismissSuggestion(
-                                suggestion.key,
-                                untilMillis: TimeFormatters.nowMillis + Int64(ScheduleSuggestions.dismissDays) * 86_400_000
-                            )
-                        }
+            SuggestedTimingSection(
+                timing: store.timingStatus(for: routine),
+                accent: Color(cadenceArgb: routine.colorArgb),
+                parentName: routine.dependsOnSyncUuid.flatMap { store.routinesByUuid[$0]?.name },
+                use24Hour: store.settings.use24HourFormat,
+                onApply: { store.applySuggestion($0, to: routine.syncUuid) },
+                onDismiss: { s in
+                    store.settings.dismissSuggestion(
+                        s.key,
+                        untilMillis: TimeFormatters.nowMillis + Int64(ScheduleSuggestions.dismissDays) * 86_400_000
                     )
-                }
-            }
+                },
+                onShowAgain: { store.settings.showSuggestionsAgain($0) }
+            )
 
             RoutineStatsSection(routine: routine, store: store)
 

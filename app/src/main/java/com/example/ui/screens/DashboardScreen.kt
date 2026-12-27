@@ -77,6 +77,8 @@ import com.example.ui.components.ProfileQuickSwitcherStrip
 import com.example.ui.components.QuickLogWithNoteDialog
 import com.example.ui.components.RoutineTimerCard
 import com.example.ui.components.TagChipPill
+import com.example.ui.util.suggestedTimingFor
+import com.example.domain.engine.TimingStatus
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.util.RoutineIcons
@@ -144,6 +146,16 @@ fun DashboardScreen(
     var expandedRoutineIds by remember(uiState.activeProfile?.id) { mutableStateOf<Set<Long>>(emptySet()) }
     var initializedDefaults by remember(uiState.activeProfile?.id) { mutableStateOf(false) }
 
+    // Routines with a Suggested Timing suggestion ready, for the sparkle on their card.
+    val suggestionMinute = uiState.nowMillis / 60_000L
+    val suggestionReady = remember(
+        uiState.routines, uiState.allLogs, uiState.settings, uiState.activeProfile, uiState.currentUserUid, suggestionMinute,
+    ) {
+        uiState.routines
+            .filter { suggestedTimingFor(uiState, it.routine, suggestionMinute * 60_000L) is TimingStatus.Suggestions }
+            .map { it.routine.id }
+            .toSet()
+    }
     val filteredRoutines = remember(uiState.routines, uiState.selectedDashboardTagId) {
         val activeOnly = uiState.routines.filter { it.routine.isActive }
         val tagId = uiState.selectedDashboardTagId
@@ -630,6 +642,7 @@ fun DashboardScreen(
                                     showSeconds = uiState.settings.showSecondsInTimers,
                                     defaultSnoozeMinutes = uiState.settings.defaultSnoozeMinutes,
                                     expanded = isExpanded,
+                                    suggestionReady = item.routine.id in suggestionReady,
                                     onToggleExpand = {
                                         expandedRoutineIds = if (isExpanded) {
                                             expandedRoutineIds - item.routine.id
@@ -682,6 +695,7 @@ fun DashboardScreen(
                                     showSeconds = uiState.settings.showSecondsInTimers,
                                     defaultSnoozeMinutes = uiState.settings.defaultSnoozeMinutes,
                                     expanded = isExpanded,
+                                    suggestionReady = item.routine.id in suggestionReady,
                                     onToggleExpand = {
                                         expandedRoutineIds = if (isExpanded) {
                                             expandedRoutineIds - item.routine.id

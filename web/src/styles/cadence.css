@@ -941,3 +941,117 @@ button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Suggested Timing: one section tinted with the routine's colour (set inline). */
+.timing-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid;
+  border-radius: var(--r-lg);
+}
+
+.timing-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timing-header h3 {
+  font-size: 16px;
+}
+
+.timing-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timing-item + .timing-item {
+  padding-top: 16px;
+  border-top: 1px solid var(--outline-variant);
+}
+
+.timing-subject {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+.timing-change {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.timing-from {
+  font-size: 16px;
+  color: var(--on-surface-variant);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.timing-arrow {
+  font-size: 16px;
+  color: var(--on-surface-variant);
+}
+
+.timing-to {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.timing-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 70ch;
+}
+
+.timing-body strong {
+  font-weight: 600;
+}
+
+.timing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.timing-apply {
+  border: none;
+  font-weight: 600;
+}
+
+.timing-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-container);
+  font-size: 14px;
+}
+
+.timing-footer {
+  margin: 0;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+/* Sparkle beside a routine's name on Today when a suggestion is ready. */
+.suggestion-hint {
+  flex: none;
+  display: inline-flex;
+}
+
+/* Secondary actions inside the section stay neutral, so only Apply carries the routine colour. */
+.timing-section .btn-text {
+  color: var(--on-surface);
+}

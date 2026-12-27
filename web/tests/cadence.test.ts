@@ -7,10 +7,12 @@ import {
   evaluateUrgency,
 } from '../src/engine/scheduleEngine';
 import { makeDefaultPersonalProfile } from '../src/models/focusPacks';
+import { defaultSetTimesSchedule } from '../src/engine/setTimesSchedule';
 import {
   applyDeleteRoutine,
   applyLogRoutine,
   applySaveRoutine,
+  applySuggestion,
   applyUpdateLogEntry,
   createInitialDatabaseState,
 } from '../src/storage/localDb';
@@ -315,4 +317,44 @@ test('calDavSyncAdapter VTODO encode & parse round-trips escaped text and Cadenc
   assert.equal(parsed[0].colorArgb, TAG_PALETTE[1].colorArgb);
   assert.equal(parsed[0].alertQuality, 'ALARM');
   assert.deepEqual(parsed[0].categories, ['Baby Care']);
+});
+
+test('applying an At Set Times suggestion restarts the tally but not the suggestion wait', () => {
+  let db = createInitialDatabaseState();
+  const t0 = Date.UTC(2026, 11, 1, 12);
+  db = applySaveRoutine(
+    db,
+    {
+      existingId: null,
+      name: 'Meds',
+      notes: '',
+      iconKey: 'medication',
+      colorArgb: TAG_PALETTE[0].colorArgb,
+      ruleType: 'SET_TIMES',
+      intervalMinutes: 60,
+      loopWindowStartMinutes: 0,
+      loopWindowEndMinutes: 1439,
+      dependsOnRoutineId: null,
+      dependencyDelayMinutes: 0,
+      reminderEnabled: true,
+      alertQuality: 'STANDARD_NOTIFICATION',
+      reminderOffsetMinutes: 0,
+      customReminderText: '',
+      tagIds: [],
+      startTimerImmediately: false,
+      setTimes: { ...defaultSetTimesSchedule(), timesMinutes: [8 * 60, 20 * 60] },
+    },
+    t0,
+  ).state;
+  const before = db.routines[db.routines.length - 1];
+  const now = t0 + 20 * 86_400_000;
+  const after = applySuggestion(
+    db,
+    before.id,
+    { key: `${before.syncUuid}:480`, kind: 'SET_TIME', fromMinutes: 480, toMinutes: 460, matched: 12, around: 10, spanDays: 15 },
+    now,
+  ).routines.find((r) => r.id === before.id)!;
+  assert.deepEqual(after.setTimes!.timesMinutes, [460, 1200]);
+  assert.equal(after.setTimes!.tallyResetAtMillis, now);
+  assert.equal(after.setTimes!.editedAtMillis, before.setTimes!.editedAtMillis);
 });

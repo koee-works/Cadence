@@ -2,7 +2,7 @@ process.env.TZ = 'America/New_York';
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SuggestionRoutine, applyTimeSuggestion, suggestForRoutine, suggestSetTimes, timingStatus } from '../src/engine/scheduleSuggestions';
+import { SuggestionRoutine, applyTimeSuggestion, suggestForRoutine, suggestSetTimes, timingStatus, weightedPercentile } from '../src/engine/scheduleSuggestions';
 import { SetTimesConfig, defaultSetTimesSchedule } from '../src/engine/setTimesSchedule';
 
 // Mirrored by ScheduleSuggestionsTest.kt. Keep the cases in step.
@@ -177,7 +177,42 @@ test('timing status: collecting, varies, matches', () => {
   assert.deepEqual(timingStatus({ routine: setTimesRoutine(morning()), logMillis: daily(21, 7, 55), nowMillis: NOW }, me), { kind: 'matches' });
   // A kept 3h interval
   assert.deepEqual(timingStatus({ routine: routine({}), logMillis: loop(20, 7, 0, 180, 22), nowMillis: NOW }, me), { kind: 'matches' });
-  // Once a day against a 2h interval: every gap is too long to count
+  // Once a day against a 2h interval: the daily gaps count now, because long gaps are
+  // measured against the typical gap (a day), not the setting.
   const onceADay = Array.from({ length: 7 }, (_, i) => at(2026, 12, 14 - i, 9));
-  assert.deepEqual(timingStatus({ routine: routine({ intervalMinutes: 120 }), logMillis: onceADay, nowMillis: NOW }, me), { kind: 'collecting', samples: 0, spanDays: 0, unit: 'gaps' });
+  assert.deepEqual(timingStatus({ routine: routine({ intervalMinutes: 120 }), logMillis: onceADay, nowMillis: NOW }, me), { kind: 'collecting', samples: 6, spanDays: 5, unit: 'gaps' });
+});
+
+// ---------------------------------------------------------------------------------------
+// Gap filter and recency
+
+/** Every `every` minutes from 07:00 to 22:00, for `days` days ending `endDaysAgo` days before NOW. */
+function spaced(days: number, every: number, endDaysAgo = 0): number[] {
+  const out: number[] = [];
+  for (let d = days - 1 + endDaysAgo; d >= endDaysAgo; d--) {
+    for (let m = 7 * 60; m <= 22 * 60; m += every) out.push(at(2026, 12, 14 - d, 0) + m * 60_000);
+  }
+  return out;
+}
+
+test('a badly set interval still gets a suggestion (set 1h, really 3h)', () => {
+  const s = suggestForRoutine({ routine: routine({ intervalMinutes: 60 }), logMillis: spaced(20, 180), nowMillis: NOW });
+  assert.equal(s.length, 1);
+  assert.equal(s[0].kind, 'INTERVAL');
+  assert.equal(s[0].toMinutes, 180);
+});
+
+test('recent weeks count most: a routine that stretched from 2.5h to 3.5h follows the change', () => {
+  // 30 older days every 150 min, then the last 21 days every 210 min. Plain median: 150.
+  const logs = [...spaced(30, 150, 21), ...spaced(21, 210)];
+  const s = suggestForRoutine({ routine: routine({ intervalMinutes: 150, createdAtMillis: 0 }), logMillis: logs, nowMillis: NOW });
+  assert.equal(s.length, 1);
+  assert.equal(s[0].toMinutes, 210);
+});
+
+test('weighted percentile matches the plain one with equal weights', () => {
+  const w = [10, 20, 35, 40, 90].map((value) => ({ value, weight: 1 }));
+  assert.equal(weightedPercentile(w, 0.5), 35);
+  assert.equal(weightedPercentile(w, 0.25), 20);
+  assert.equal(weightedPercentile(w, 0.75), 40);
 });

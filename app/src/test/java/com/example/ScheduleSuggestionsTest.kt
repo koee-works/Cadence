@@ -193,8 +193,47 @@ class ScheduleSuggestionsTest {
         assertEquals(TimingStatus.Varies, status(setTimesRoutine(morning), scattered))
         assertEquals(TimingStatus.Matches, status(setTimesRoutine(morning), daily(21, 7, 55)))
         assertEquals(TimingStatus.Matches, status(routine(), loop(20, 7, 0, 180, 22)))
-        // Once a day against a 2h interval: every gap is too long to count
+        // Once a day against a 2h interval: the daily gaps count now, because long gaps are
+        // measured against the typical gap (a day), not the setting.
         val onceADay = (0 until 7).map { at(2026, 12, 14 - it, 9) }
-        assertEquals(TimingStatus.Collecting(0, 0, SampleUnit.GAPS), status(routine(interval = 120), onceADay))
+        assertEquals(TimingStatus.Collecting(6, 5, SampleUnit.GAPS), status(routine(interval = 120), onceADay))
+    }
+
+    // Gap filter and recency (mirrors scheduleSuggestions.test.ts)
+
+    /** Every [every] minutes from 07:00 to 22:00, for [days] days ending [endDaysAgo] days before now. */
+    private fun spaced(days: Int, every: Int, endDaysAgo: Int = 0): List<Long> {
+        val out = mutableListOf<Long>()
+        for (d in (days - 1 + endDaysAgo) downTo endDaysAgo) {
+            var m = 7 * 60
+            while (m <= 22 * 60) {
+                out += at(2026, 12, 14, 0) - d * 86_400_000L + m * 60_000L
+                m += every
+            }
+        }
+        return out
+    }
+
+    @Test fun badlySetIntervalStillGetsASuggestion() {
+        val s = ScheduleSuggestions.suggestForRoutine(routine(interval = 60), spaced(20, 180), now, zone = zone)
+        assertEquals(1, s.size)
+        assertEquals(SuggestionKind.INTERVAL, s[0].kind)
+        assertEquals(180, s[0].toMinutes)
+    }
+
+    @Test fun recentWeeksCountMost() {
+        // 30 older days every 150 min, then the last 21 days every 210 min. Plain median: 150.
+        val logs = spaced(30, 150, 21) + spaced(21, 210)
+        val s = ScheduleSuggestions.suggestForRoutine(routine(interval = 150).copy(createdAtMillis = 0), logs, now, zone = zone)
+        assertEquals(1, s.size)
+        assertEquals(210, s[0].toMinutes)
+    }
+
+    @Test fun weightedPercentileMatchesPlainWithEqualWeights() {
+        val v = listOf(10.0, 20.0, 35.0, 40.0, 90.0)
+        val w = v.map { it to 1.0 }
+        assertEquals(35.0, ScheduleSuggestions.weightedPercentile(w, 0.5), 1e-9)
+        assertEquals(20.0, ScheduleSuggestions.weightedPercentile(w, 0.25), 1e-9)
+        assertEquals(40.0, ScheduleSuggestions.weightedPercentile(w, 0.75), 1e-9)
     }
 }
