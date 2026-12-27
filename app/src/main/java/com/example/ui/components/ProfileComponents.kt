@@ -156,6 +156,7 @@ fun ProfileQuickSwitcherStrip(
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
         contentPadding = PaddingValues(vertical = 4.dp),
     ) {
         items(profiles, key = { it.profile.id }) { summary ->
@@ -175,30 +176,30 @@ fun ProfileQuickSwitcherStrip(
                     .minimumInteractiveComponentSize()
                     .testTag("profile_pill_${profile.id}"),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                // Same height whether or not it carries a "2 due" badge; icons and the
+                // badge sit on the name's cap height.
+                PillContent(height = PillHeight.Chip) {
+                    val style = MaterialTheme.typography.labelLarge
                     Icon(
                         imageVector = RoutineIcons.resolve(profile.iconKey),
                         contentDescription = null,
                         tint = if (selected) extended.heroContent else accent,
-                        modifier = Modifier.size(16.dp),
+                        modifier = capHeightCenter(style.fontSize).size(16.dp),
                     )
                     Text(
                         text = profile.name,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = style,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.alignByBaseline(),
                     )
                     if (profile.isShared) {
                         Icon(
                             imageVector = Icons.Rounded.Group,
                             contentDescription = "Shared",
                             tint = if (selected) extended.heroContent else accent,
-                            modifier = Modifier.size(14.dp),
+                            modifier = capHeightCenter(style.fontSize).size(16.dp),
                         )
                     }
                     if (summary.dueCount > 0) {
@@ -209,6 +210,7 @@ fun ProfileQuickSwitcherStrip(
                             } else {
                                 MaterialTheme.colorScheme.secondaryContainer
                             },
+                            modifier = capHeightCenter(style.fontSize),
                         ) {
                             Text(
                                 text = "${summary.dueCount} due",
@@ -218,7 +220,7 @@ fun ProfileQuickSwitcherStrip(
                                 } else {
                                     MaterialTheme.colorScheme.onSecondaryContainer
                                 },
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             )
                         }
                     } else if (summary.activeTimerCount > 0) {
@@ -230,6 +232,7 @@ fun ProfileQuickSwitcherStrip(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
+                            modifier = Modifier.alignByBaseline(),
                         )
                     }
                 }
@@ -245,19 +248,17 @@ fun ProfileQuickSwitcherStrip(
                     .minimumInteractiveComponentSize()
                     .testTag("manage_profiles_pill"),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                PillContent(height = PillHeight.Chip, spacing = 4.dp) {
+                    val style = MaterialTheme.typography.labelLarge
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = capHeightCenter(style.fontSize).size(16.dp),
                     )
                     Text(
                         text = "Profiles",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = style,
+                        modifier = Modifier.alignByBaseline(),
                     )
                 }
             }
