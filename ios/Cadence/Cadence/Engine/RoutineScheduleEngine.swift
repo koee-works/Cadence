@@ -135,24 +135,39 @@ enum RoutineScheduleEngine {
         return min(max(Double(elapsed) / Double(total), 0), 1)
     }
 
+    /// When a routine's reminder fires. Mirrors computeReminderTriggerMillis in the web engine.
+    ///
+    /// - The routine's own lead time is used as-is: 0 means at the due time. (The Settings default
+    ///   only pre-fills new routines; it used to override 0, so "At due" rang early.)
+    /// - A snooze rings when it ends: no lead.
+    /// - Quiet hours hold Silent and Standard reminders until they end. Alarms, and snoozes the
+    ///   person just asked for, ring anyway.
     static func computeReminderTriggerMillis(
         dueAtMillis: Int64,
-        routineOffsetMinutes: Int,
-        globalDefaultLeadMinutes: Int,
+        offsetMinutes: Int,
+        snoozed: Bool,
+        alertQuality: AlertQuality,
         quietHoursEnabled: Bool,
         quietStartMinutes: Int,
         quietEndMinutes: Int
     ) -> Int64 {
-        let lead = routineOffsetMinutes > 0 ? routineOffsetMinutes : globalDefaultLeadMinutes
-        var trigger = dueAtMillis - Int64(max(0, lead)) * millisPerMinute
-        if quietHoursEnabled {
-            trigger = deferOutOfQuietHours(
-                triggerMillis: trigger,
-                quietStartMinutes: quietStartMinutes,
-                quietEndMinutes: quietEndMinutes
-            )
-        }
-        return trigger
+        let lead = snoozed ? 0 : max(0, offsetMinutes)
+        let trigger = dueAtMillis - Int64(lead) * millisPerMinute
+        guard quietHoursEnabled, !snoozed, alertQuality != .alarm else { return trigger }
+        return deferOutOfQuietHours(
+            triggerMillis: trigger,
+            quietStartMinutes: quietStartMinutes,
+            quietEndMinutes: quietEndMinutes
+        )
+    }
+
+    /// Custom text, then notes; otherwise "Time for …" or, ahead of time, "… is due in N min".
+    static func reminderBody(name: String, customText: String, notes: String, leadMinutes: Int) -> String {
+        let custom = customText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !custom.isEmpty { return custom }
+        let n = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty { return n }
+        return leadMinutes > 0 ? "\(name) is due in \(leadMinutes) min" : "Time for \(name)"
     }
 
     static func deferOutOfQuietHours(

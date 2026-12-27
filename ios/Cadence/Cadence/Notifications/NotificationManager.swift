@@ -14,15 +14,21 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         static let snoozeActionId = "CADENCE_ACTION_SNOOZE"
         /// Slots queued after the current one for At Set Times routines.
         static let extraSetTimesSlots = 3
+        /// Under iOS's limit of 64 pending local notifications.
+        static let maxPending = 60
     }
+
+    /// The snooze length the notification button currently names.
+    private var configuredSnoozeMinutes = 15
 
     override init() {
         super.init()
     }
 
-    func configure() {
+    func configure(snoozeMinutes: Int = 15) {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
+        configuredSnoozeMinutes = snoozeMinutes
 
         let logAction = UNNotificationAction(
             identifier: Constants.logActionId,
@@ -31,7 +37,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         )
         let snoozeAction = UNNotificationAction(
             identifier: Constants.snoozeActionId,
-            title: "Snooze",
+            title: "Snooze \(snoozeMinutes)m",
             options: []
         )
         let category = UNNotificationCategory(
@@ -61,41 +67,56 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     func rescheduleAll(routines: [RoutineModel], settings: SettingsStore) {
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
+        // Keep the Snooze button's label in step with the setting.
+        if settings.defaultSnoozeMinutes != configuredSnoozeMinutes { configure(snoozeMinutes: settings.defaultSnoozeMinutes) }
         guard settings.notificationsEnabled else { return }
 
         let now = TimeFormatters.nowMillis
+        // iOS keeps at most 64 pending notifications; count each one queued, soonest first, so
+        // At Set Times' extra slots can't push the total over.
+        var budget = Constants.maxPending
         let active = routines
             .filter { $0.isActive && $0.reminderEnabled && $0.effectiveDueMillis != nil }
-            .prefix(56) // Stay well under iOS 64 pending local notification limit
+            .sorted { ($0.effectiveDueMillis ?? 0) < ($1.effectiveDueMillis ?? 0) }
 
-        for routine in active {
+        for routine in active where budget > 0 {
             guard let due = routine.effectiveDueMillis else { continue }
-            scheduleReminder(for: routine, dueAtMillis: due, identifier: "cadence_routine_\(routine.syncUuid)", settings: settings, now: now)
-            // At Set Times: the app may not run between slots, so queue the next few as well.
-            if routine.ruleType == .setTimes, routine.snoozedUntilMillis == nil, let schedule = routine.setTimesSchedule {
-                var slot = due
-                for n in 1...Constants.extraSetTimesSlots {
-                    guard let next = SetTimesEngine.nextSlot(schedule, after: slot) else { break }
-                    scheduleReminder(for: routine, dueAtMillis: next, identifier: "cadence_routine_\(routine.syncUuid)_\(n)", settings: settings, now: now)
-                    slot = next
+            if scheduleReminder(for: routine, dueAtMillis: due, identifier: "cadence_routine_\(routine.syncUuid)", settings: settings, now: now) {
+                budget -= 1
+            }
+        }
+        // Then, with what's left: At Set Times' next few slots, since the app may not run between them.
+        for routine in active where budget > 0 {
+            guard routine.ruleType == .setTimes, routine.snoozedUntilMillis == nil,
+                  let schedule = routine.setTimesSchedule, var slot = routine.effectiveDueMillis else { continue }
+            for n in 1...Constants.extraSetTimesSlots where budget > 0 {
+                guard let next = SetTimesEngine.nextSlot(schedule, after: slot) else { break }
+                if scheduleReminder(for: routine, dueAtMillis: next, identifier: "cadence_routine_\(routine.syncUuid)_\(n)", settings: settings, now: now) {
+                    budget -= 1
                 }
+                slot = next
             }
         }
     }
 
+    /// Queues one reminder. Returns false when there's nothing to queue (already past).
+    @discardableResult
     private func scheduleReminder(
         for routine: RoutineModel,
         dueAtMillis due: Int64,
         identifier: String,
         settings: SettingsStore,
         now: Int64
-    ) {
+    ) -> Bool {
         let center = UNUserNotificationCenter.current()
         do {
+            // Only the current due time can be a snooze; queued At Set Times slots never are.
+            let snoozed = routine.snoozedUntilMillis != nil && due == routine.effectiveDueMillis
             var triggerMillis = RoutineScheduleEngine.computeReminderTriggerMillis(
                 dueAtMillis: due,
-                routineOffsetMinutes: routine.reminderOffsetMinutes,
-                globalDefaultLeadMinutes: settings.defaultLeadMinutes,
+                offsetMinutes: routine.reminderOffsetMinutes,
+                snoozed: snoozed,
+                alertQuality: routine.alertQuality,
                 quietHoursEnabled: settings.quietHoursEnabled,
                 quietStartMinutes: settings.quietStartMinutes,
                 quietEndMinutes: settings.quietEndMinutes
@@ -104,22 +125,21 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                 if due > now {
                     triggerMillis = now + 5_000
                 } else {
-                    return
+                    return false
                 }
             }
 
             let content = UNMutableNotificationContent()
-            content.title = routine.name
-            let bodyText = routine.customReminderText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !bodyText.isEmpty {
-                content.body = bodyText
-            } else if routine.reminderOffsetMinutes > 0 {
-                content.body = "Due in \(routine.reminderOffsetMinutes) min"
-            } else {
-                content.body = "Scheduled routine reminder"
-            }
+            content.title = routine.alertQuality == .alarm ? "Alarm: \(routine.name)" : routine.name
+            // Same wording as Android and the web.
+            content.body = RoutineScheduleEngine.reminderBody(
+                name: routine.name,
+                customText: routine.customReminderText,
+                notes: routine.notes,
+                leadMinutes: snoozed ? 0 : routine.reminderOffsetMinutes
+            )
             content.categoryIdentifier = Constants.categoryId
-            content.userInfo = ["routineSyncUuid": routine.syncUuid]
+            content.userInfo = ["routineSyncUuid": routine.syncUuid, "alertQuality": routine.alertQuality.rawValue]
 
             switch routine.alertQuality {
             case .silentNotification:
@@ -129,7 +149,10 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                 content.sound = .default
                 content.interruptionLevel = .active
             case .alarm:
-                content.sound = .defaultCritical
+                // Critical sounds need Apple's critical-alerts entitlement, which the app doesn't
+                // have; time-sensitive breaks through Focus once the Time Sensitive Notifications
+                // capability is added at signing (docs/insights.md → Reminders).
+                content.sound = .default
                 content.interruptionLevel = .timeSensitive
             }
 
@@ -142,6 +165,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                 trigger: trigger
             )
             center.add(request)
+            return true
         }
     }
 
@@ -156,7 +180,9 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        // While Cadence is open: Silent stays in the list only; the others show and sound.
+        let quality = notification.request.content.userInfo["alertQuality"] as? String
+        return quality == AlertQuality.silentNotification.rawValue ? [.list] : [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(

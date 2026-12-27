@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import com.example.data.local.entity.AlertQuality
 import com.example.data.local.entity.RoutineEntity
 import com.example.data.preferences.UserSettings
 import com.example.data.local.entity.ScheduleRuleType
@@ -25,14 +24,12 @@ class ReminderScheduler(private val context: Context) {
         }
         val dueAtMillis = routine.snoozedUntilMillis ?: routine.nextDueAtMillis ?: return
         val now = System.currentTimeMillis()
-        val triggerMillis = RoutineScheduleEngine.computeReminderTriggerMillis(
-            dueAtMillis = dueAtMillis,
-            routineOffsetMinutes = routine.reminderOffsetMinutes,
-            globalDefaultLeadMinutes = settings.defaultLeadMinutes,
+        val triggerMillis = RoutineScheduleEngine.reminderTriggerFor(
+            routine,
             quietHoursEnabled = settings.quietHoursEnabled,
             quietStartMinutes = settings.quietStartMinutes,
             quietEndMinutes = settings.quietEndMinutes,
-        )
+        ) ?: return
 
         // Only fire alarms that are in the future or freshly triggered
         if (dueAtMillis < now - 60_000L) {
@@ -66,7 +63,9 @@ class ReminderScheduler(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val canUseExact = !advanceOnly && routine.alertQuality == AlertQuality.ALARM &&
+        // Every reminder level fires on time when exact alarms are allowed: Silent and Standard
+        // used to use an inexact alarm, which Android can delay by many minutes in Doze.
+        val canUseExact = !advanceOnly &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager?.canScheduleExactAlarms() == true)
 
         if (canUseExact) {

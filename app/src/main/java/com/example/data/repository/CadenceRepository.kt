@@ -1062,6 +1062,12 @@ class CadenceRepository(
         notifyChanged()
     }
 
+    /** Sets one routine's reminder from its current state (e.g. a stale alarm found it changed). */
+    suspend fun rescheduleReminder(routineId: Long) {
+        val routine = routineDao.getRoutineById(routineId) ?: return
+        reminderScheduler.scheduleForRoutine(routine, settingsDataStore.settingsFlow.first())
+    }
+
     suspend fun rescheduleAllReminders() {
         refreshSetTimesDue()
         val settings = settingsDataStore.settingsFlow.first()

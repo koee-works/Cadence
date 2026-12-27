@@ -453,7 +453,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        Text("Default Reminder Lead Time", style = MaterialTheme.typography.labelLarge)
+                        Text("Lead Time for New Routines", style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(0 to "At due time", 5 to "5m before", 10 to "10m before", 15 to "15m before", 30 to "30m before").forEach { (mins, label) ->
                                 FilterChip(
@@ -485,7 +485,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Quiet Hours", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Defer new alerts until quiet window ends",
+                                    "Holds reminders until the quiet window ends. Alarms still ring.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

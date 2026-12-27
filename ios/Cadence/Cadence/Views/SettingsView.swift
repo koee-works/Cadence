@@ -88,13 +88,17 @@ struct SettingsView: View {
                         "Default Snooze: \(store.settings.defaultSnoozeMinutes)m",
                         value: Binding(
                             get: { store.settings.defaultSnoozeMinutes },
-                            set: { store.settings.defaultSnoozeMinutes = $0 }
+                            set: {
+                                store.settings.defaultSnoozeMinutes = $0
+                                // Refreshes the notification Snooze button's label too.
+                                store.notificationManager.rescheduleAll(routines: store.allRoutines, settings: store.settings)
+                            }
                         ),
                         in: 5...120,
                         step: 5
                     )
                     Stepper(
-                        "Default Lead Time: \(store.settings.defaultLeadMinutes)m",
+                        "Lead Time for New Routines: \(store.settings.defaultLeadMinutes)m",
                         value: Binding(
                             get: { store.settings.defaultLeadMinutes },
                             set: {
@@ -105,13 +109,20 @@ struct SettingsView: View {
                         in: 0...60,
                         step: 5
                     )
-                    Toggle("Quiet Hours", isOn: Binding(
+                    Toggle(isOn: Binding(
                         get: { store.settings.quietHoursEnabled },
                         set: {
                             store.settings.quietHoursEnabled = $0
                             store.notificationManager.rescheduleAll(routines: store.allRoutines, settings: store.settings)
                         }
-                    ))
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Quiet Hours")
+                            Text("Holds reminders until the quiet window ends. Alarms still ring.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
             .navigationTitle("Settings")

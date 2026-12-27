@@ -66,6 +66,83 @@ export function playAlertSound(quality: AlertQuality): void {
   }
 }
 
+/**
+ * A system notification. Goes through the service worker when there is one: Chrome on Android
+ * (and installed web apps) refuse `new Notification()`, and only service-worker notifications
+ * can carry Log Now / Snooze buttons. Falls back to `new Notification()` on desktop browsers
+ * without a worker. Alarms stay on screen until handled.
+ */
+async function showSystemNotification(n: {
+  title: string;
+  body: string;
+  tag: string;
+  quality: AlertQuality;
+  routineId: number | null;
+  snoozeMinutes: number;
+  onClick?: () => void;
+}): Promise<boolean> {
+  if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return false;
+  const options: NotificationOptions & { renotify?: boolean; actions?: { action: string; title: string }[] } = {
+    body: n.body,
+    tag: n.tag,
+    silent: n.quality === 'SILENT_NOTIFICATION',
+    requireInteraction: n.quality === 'ALARM',
+    renotify: n.quality !== 'SILENT_NOTIFICATION',
+    icon: new URL('icon-192.png', document.baseURI).href,
+    data: { routineId: n.routineId },
+  };
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+    if (reg) {
+      if (n.routineId != null) {
+        options.actions = [
+          { action: 'log', title: 'Log Now' },
+          { action: 'snooze', title: `Snooze ${n.snoozeMinutes}m` },
+        ];
+      }
+      await reg.showNotification(n.title, options);
+      return true;
+    }
+    const notif = new Notification(n.title, options);
+    notif.onclick = () => {
+      window.focus();
+      n.onClick?.();
+      notif.close();
+    };
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let alarmTimer: number | null = null;
+let alarmStopAt = 0;
+
+/** Stops a repeating alarm tone. Called on any tap or key press, and when the alarm is handled. */
+export function stopAlarmTone(): void {
+  if (alarmTimer != null) window.clearInterval(alarmTimer);
+  alarmTimer = null;
+}
+
+/** Alarm: repeat the tone every 4 seconds for up to a minute, until the person taps or types. */
+function startAlarmTone(): void {
+  if (typeof window === 'undefined') return;
+  playAlertSound('ALARM');
+  alarmStopAt = Date.now() + 60_000;
+  if (alarmTimer != null) return;
+  alarmTimer = window.setInterval(() => {
+    if (Date.now() > alarmStopAt) stopAlarmTone();
+    else playAlertSound('ALARM');
+  }, 4_000);
+  const stop = () => {
+    stopAlarmTone();
+    window.removeEventListener('pointerdown', stop);
+    window.removeEventListener('keydown', stop);
+  };
+  window.addEventListener('pointerdown', stop);
+  window.addEventListener('keydown', stop);
+}
+
 function loadFiredMap(): Record<string, number> {
   try {
     const raw = localStorage.getItem(FIRED_NOTIFICATIONS_KEY);
@@ -107,14 +184,15 @@ export function checkAndDispatchDueReminders(
     const effectiveDue = routine.snoozedUntilMillis ?? routine.nextDueAtMillis;
     if (effectiveDue == null) continue;
 
-    const triggerMillis = computeReminderTriggerMillis(
-      effectiveDue,
-      routine.reminderOffsetMinutes,
-      settings.defaultLeadMinutes,
-      settings.quietHoursEnabled,
-      settings.quietStartMinutes,
-      settings.quietEndMinutes,
-    );
+    const triggerMillis = computeReminderTriggerMillis({
+      dueAtMillis: effectiveDue,
+      offsetMinutes: routine.reminderOffsetMinutes,
+      snoozed: routine.snoozedUntilMillis != null,
+      alertQuality: routine.alertQuality,
+      quietHoursEnabled: settings.quietHoursEnabled,
+      quietStartMinutes: settings.quietStartMinutes,
+      quietEndMinutes: settings.quietEndMinutes,
+    });
 
     if (nowMillis < triggerMillis) continue;
     // Do not fire stale alerts more than 12 hours old on first load
@@ -126,32 +204,26 @@ export function checkAndDispatchDueReminders(
     firedMap[dedupeKey] = nowMillis;
     mutated = true;
 
-    const title =
-      routine.alertQuality === 'ALARM' ? `Due Now: ${routine.name}` : routine.name;
+    const title = routine.alertQuality === 'ALARM' ? `Alarm: ${routine.name}` : routine.name;
+    // Same wording as Android: custom text, then the routine's notes, then "Time for …".
+    const lead = routine.snoozedUntilMillis != null ? 0 : routine.reminderOffsetMinutes;
     const body =
-      routine.customReminderText.trim().length > 0
-        ? routine.customReminderText.trim()
-        : `${routine.name} is due — tap to log completion or snooze.`;
+      routine.customReminderText.trim() ||
+      routine.notes.trim() ||
+      (lead > 0 ? `${routine.name} is due in ${lead} min` : `Time for ${routine.name}`);
 
-    playAlertSound(routine.alertQuality);
+    if (routine.alertQuality === 'ALARM') startAlarmTone();
+    else playAlertSound(routine.alertQuality);
     onInAppReminder?.(title, body, routine.id);
-
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-      try {
-        const notif = new Notification(title, {
-          body,
-          tag: `cadence-${routine.syncUuid}`,
-          silent: routine.alertQuality === 'SILENT_NOTIFICATION',
-        });
-        notif.onclick = () => {
-          window.focus();
-          onRoutineClick?.(routine.id);
-          notif.close();
-        };
-      } catch {
-        // Fallback already surfaced via onInAppReminder
-      }
-    }
+    void showSystemNotification({
+      title,
+      body,
+      tag: `cadence-${routine.syncUuid}`,
+      quality: routine.alertQuality,
+      routineId: routine.id,
+      snoozeMinutes: settings.defaultSnoozeMinutes,
+      onClick: () => onRoutineClick?.(routine.id),
+    });
   }
 
   if (mutated) {
@@ -160,24 +232,24 @@ export function checkAndDispatchDueReminders(
 }
 
 export function sendTestAlertNotification(quality: AlertQuality): string {
-  playAlertSound(quality);
-  if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-    try {
-      new Notification('Cadence Alert Check', {
-        body:
-          quality === 'ALARM'
-            ? 'Loud alarm tone & reminder preview'
-            : quality === 'SILENT_NOTIFICATION'
-              ? 'Silent notification banner preview'
-              : 'Standard gentle chime reminder preview',
-        silent: quality === 'SILENT_NOTIFICATION',
-      });
-      return 'Sent test browser notification';
-    } catch {
-      return 'Played alert chime in browser';
-    }
+  if (quality === 'ALARM') startAlarmTone();
+  else playAlertSound(quality);
+  const granted = typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted';
+  if (granted) {
+    void showSystemNotification({
+      title: 'Cadence Alert Check',
+      body:
+        quality === 'ALARM'
+          ? 'Alarm: repeats its tone and stays on screen until you handle it.'
+          : quality === 'SILENT_NOTIFICATION'
+            ? 'Silent: a quiet notification, no sound.'
+            : 'Standard: a notification with a chime.',
+      tag: `cadence-test-${quality}`,
+      quality,
+      routineId: null,
+      snoozeMinutes: 0,
+    });
+    return 'Sent a test notification';
   }
-  return quality === 'SILENT_NOTIFICATION'
-    ? 'Silent alert preview triggered'
-    : 'Played alert chime in browser';
+  return quality === 'SILENT_NOTIFICATION' ? 'Silent alert preview triggered' : 'Played alert chime in browser';
 }

@@ -39,7 +39,8 @@ struct RoutineEditorView: View {
         _dependencyDelayMinutes = State(initialValue: existing?.dependencyDelayMinutes ?? 15)
         _reminderEnabled = State(initialValue: existing?.reminderEnabled ?? true)
         _alertQuality = State(initialValue: existing?.alertQuality ?? .standardNotification)
-        _reminderOffsetMinutes = State(initialValue: existing?.reminderOffsetMinutes ?? 0)
+        // New routines start from the Settings default; after that the routine's own lead is used as-is.
+        _reminderOffsetMinutes = State(initialValue: existing?.reminderOffsetMinutes ?? store.settings.defaultLeadMinutes)
         _customReminderText = State(initialValue: existing?.customReminderText ?? "")
         _isActive = State(initialValue: existing?.isActive ?? true)
         _selectedTagUuids = State(initialValue: Set(existing?.tagSyncUuids ?? []))
@@ -155,7 +156,7 @@ struct RoutineEditorView: View {
                                 Text(quality.label).tag(quality)
                             }
                         }
-                        Stepper("Lead Time: \(reminderOffsetMinutes)m before", value: $reminderOffsetMinutes, in: 0...120, step: 5)
+                        Stepper(reminderOffsetMinutes == 0 ? "Lead Time: At due" : "Lead Time: \(reminderOffsetMinutes)m before", value: $reminderOffsetMinutes, in: 0...120, step: 5)
                         TextField("Custom reminder message (optional)", text: $customReminderText)
                     }
                 }

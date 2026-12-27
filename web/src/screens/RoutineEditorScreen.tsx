@@ -119,8 +119,9 @@ export const RoutineEditorScreen: React.FC<RoutineEditorScreenProps> = ({
   const [alertQuality, setAlertQuality] = useState<AlertQuality>(
     existing?.routine.alertQuality ?? 'STANDARD_NOTIFICATION',
   );
+  // New routines start from the Settings default; after that the routine's own lead is used as-is.
   const [reminderOffsetMinutes, setReminderOffsetMinutes] = useState(
-    existing?.routine.reminderOffsetMinutes ?? 0,
+    existing?.routine.reminderOffsetMinutes ?? uiState.settings.defaultLeadMinutes,
   );
   const [customReminderText, setCustomReminderText] = useState(
     existing?.routine.customReminderText ?? '',

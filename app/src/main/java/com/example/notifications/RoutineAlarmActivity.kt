@@ -4,6 +4,9 @@ import android.media.AudioAttributes
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.VibratorManager
+import android.os.Vibrator
+import android.os.VibrationEffect
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -98,16 +101,18 @@ class RoutineAlarmActivity : ComponentActivity() {
         // Cancel the persistent notification loop and take over cleanly inside the alarm screen
         NotificationHelper.dismissNotification(this, notificationId)
         startAlarmRingtone()
+        // Dismissing the notification stops its vibration too, so the screen vibrates itself.
+        startAlarmVibration()
 
         val app = application as? CadenceApplication
-        var themePref = ThemePreference.SYSTEM
-        if (app != null) {
-            lifecycleScope.launch {
-                themePref = app.settingsDataStore.settingsFlow.first().themePreference
-            }
-        }
 
         setContent {
+            // Read as state, so the screen uses your theme once settings load (it used to read a
+            // variable that changed after the screen was built, so the theme never applied).
+            val themePref by remember(app) {
+                app?.settingsDataStore?.settingsFlow?.map { it.themePreference }
+                    ?: kotlinx.coroutines.flow.flowOf(ThemePreference.SYSTEM)
+            }.collectAsState(initial = ThemePreference.SYSTEM)
             val animationStyle by remember(app) {
                 app?.settingsDataStore?.settingsFlow?.map { it.animationStyle }
                     ?: kotlinx.coroutines.flow.flowOf(com.example.ui.theme.AnimationStyle.AUTO)
@@ -175,6 +180,39 @@ class RoutineAlarmActivity : ComponentActivity() {
         } catch (_: Exception) {
         }
         ringtone = null
+        stopAlarmVibration()
+    }
+
+    private var vibrator: Vibrator? = null
+
+    /** The alarm channel's pattern, repeating until the alarm is handled. */
+    private fun startAlarmVibration() {
+        val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Vibrator::class.java)
+        } ?: return
+        if (!v.hasVibrator()) return
+        val pattern = longArrayOf(0L, 600L, 350L, 600L, 350L, 600L, 1200L)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createWaveform(pattern, 0))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(pattern, 0)
+            }
+            vibrator = v
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun stopAlarmVibration() {
+        try {
+            vibrator?.cancel()
+        } catch (_: Exception) {
+        }
+        vibrator = null
     }
 
     override fun onDestroy() {
