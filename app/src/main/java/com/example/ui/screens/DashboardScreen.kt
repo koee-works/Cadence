@@ -79,6 +79,8 @@ import com.example.ui.components.RoutineTimerCard
 import com.example.ui.components.TagChipPill
 import com.example.ui.util.suggestedTimingFor
 import com.example.domain.engine.TimingStatus
+import com.example.ui.components.PillHeight
+import com.example.ui.components.PillContent
 import com.example.ui.theme.LocalCadenceColors
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.util.RoutineIcons
@@ -501,7 +503,8 @@ fun DashboardScreen(
                     ) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                         ) {
                             item {
                                 Surface(
@@ -524,11 +527,13 @@ fun DashboardScreen(
                                         BorderStroke(1.dp, extended.cardBorder)
                                     } else null,
                                 ) {
-                                    Text(
-                                        text = "All (${uiState.routines.count { it.routine.isActive }})",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                    )
+                                    PillContent(height = PillHeight.Filter, horizontalPadding = 16.dp) {
+                                        Text(
+                                            text = "All (${uiState.routines.count { it.routine.isActive }})",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            modifier = Modifier.alignByBaseline(),
+                                        )
+                                    }
                                 }
                             }
                             items(uiState.tags, key = { it.id }) { tag ->

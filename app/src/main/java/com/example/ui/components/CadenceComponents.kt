@@ -5,6 +5,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.rounded.AutoAwesome
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -221,25 +225,62 @@ fun TagChipPill(
         contentColor = contentColor,
         shape = CircleShape,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        PillContent(height = PillHeight.Filter) {
+            val style = MaterialTheme.typography.labelMedium
             Box(
-                modifier = Modifier
+                modifier = capHeightCenter(style.fontSize)
                     .size(8.dp)
                     .clip(CircleShape)
                     .background(if (selected) extended.heroContent else tagColor),
             )
             Text(
                 text = tag.name,
-                style = MaterialTheme.typography.labelMedium,
+                style = style,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.alignByBaseline(),
             )
         }
     }
+}
+
+/** Pill heights, so every pill in a row is the same height whatever it holds. */
+object PillHeight {
+    /** Tag and filter pills. */
+    val Filter = 32.dp
+    /** Profile chips (40dp, inside a 48dp touch target). */
+    val Chip = 40.dp
+}
+
+/**
+ * A pill's inside: a fixed height with its content centred vertically, and items aligned
+ * to the text's baseline so dots and icons can sit on the cap height (see [capHeightCenter]).
+ */
+@Composable
+fun PillContent(
+    height: Dp,
+    horizontalPadding: Dp = 12.dp,
+    spacing: Dp = 8.dp,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Box(
+        modifier = Modifier.height(height).padding(horizontal = horizontalPadding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing), content = content)
+    }
+}
+
+/**
+ * Centres a dot, icon or small badge on the cap height of the text beside it, instead of on
+ * the text's whole line box (which sits it visibly high or low). Use in a Row whose text is
+ * aligned with Modifier.alignByBaseline(). Cap height ≈ 0.72 em for the app's fonts
+ * (spacing skill, optical-offsets.md).
+ */
+@Composable
+fun RowScope.capHeightCenter(fontSize: TextUnit): Modifier {
+    val capHalf = with(LocalDensity.current) { (fontSize.toPx() * 0.36f).roundToInt() }
+    return Modifier.alignBy { it.measuredHeight / 2 + capHalf }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

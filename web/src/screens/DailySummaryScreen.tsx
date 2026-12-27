@@ -19,7 +19,7 @@ import { EditCompletedLogDialog } from '../components/EditCompletedLogDialog';
 import { ActiveProfileChip } from '../components/ProfileComponents';
 import { TagChipPill } from '../components/TagChipPill';
 import { EventLog, Tag } from '../models/types';
-import { UpcomingRoutinesList } from '../components/UpcomingRoutinesList';
+import { UpcomingTimeline } from '../components/UpcomingTimeline';
 import { useCadenceStore } from '../store/useCadenceStore';
 import { argbToCssHex } from '../utils/colorCodec';
 import { RoutineIcon } from '../utils/routineIcons';
@@ -447,7 +447,7 @@ export const DailySummaryScreen: React.FC<DailySummaryScreenProps> = ({
 
       {/* Main Content */}
       {viewMode === 'UPCOMING' ? (
-        <UpcomingRoutinesList
+        <UpcomingTimeline
           routines={uiState.routines}
           nowMillis={uiState.nowMillis}
           use24Hour={uiState.settings.use24HourFormat}
