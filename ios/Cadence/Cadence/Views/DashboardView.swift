@@ -332,6 +332,13 @@ struct DashboardView: View {
                         Text(routine.name)
                             .font(.headline)
                             .foregroundStyle(palette.onSurface)
+                        // Same check as the Suggested Timing section in the routine's details.
+                        if !store.suggestions(for: routine).isEmpty {
+                            Image(systemName: "sparkles")
+                                .font(.subheadline)
+                                .foregroundStyle(Color(cadenceArgb: routine.colorArgb))
+                                .accessibilityLabel("Suggested timing ready")
+                        }
                         Spacer()
                         UrgencyBadge(urgency: urgency, palette: palette)
                     }

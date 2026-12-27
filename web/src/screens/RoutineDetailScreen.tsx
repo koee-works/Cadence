@@ -17,7 +17,8 @@ import { TagChipPill } from '../components/TagChipPill';
 import { UrgencyPill } from '../components/UrgencyPill';
 import { SetTimesPanel } from '../components/SetTimesPanel';
 import { RoutineStatsSection } from '../components/RoutineStatsSection';
-import { ScheduleSuggestionCards } from '../components/ScheduleSuggestionCard';
+import { SuggestedTimingSection } from '../components/ScheduleSuggestionCard';
+import { suggestedTimingFor } from '../utils/suggestedTiming';
 import { describeSetTimes } from '../engine/setTimesSchedule';
 import { EventLog } from '../models/types';
 import { useCadenceStore } from '../store/useCadenceStore';
@@ -278,27 +279,15 @@ export const RoutineDetailScreen: React.FC<RoutineDetailScreenProps> = ({
       </div>
 
       {/* Suggestions show to the profile's owner only (docs/insights.md); others see why. */}
-      {(() => {
-        const profile = uiState.activeProfile;
-        const shared = (profile?.memberUids.length ?? 0) > 1;
-        const isOwner = !shared || (profile?.ownerUid != null && profile.ownerUid === uiState.currentUserUid);
-        return (
-          <ScheduleSuggestionCards
-            routine={routine}
-            logs={routineLogs}
-            parentLogs={parentLogs}
-            parentName={uiState.routines.find((r) => r.routine.id === routine.dependsOnRoutineId)?.routine.name ?? null}
-            dismissed={uiState.settings.dismissedSuggestions ?? {}}
-            scheduleEditedAtMillis={uiState.settings.scheduleEditedAt?.[routine.syncUuid] ?? null}
-            nowMillis={uiState.nowMillis}
-            use24Hour={uiState.settings.use24HourFormat}
-            isOwner={isOwner}
-            onApply={(s) => actions.applySuggestion(routine.id, s)}
-            onDismiss={(s) => actions.dismissSuggestion(s.key)}
-            onShowAgain={(keys) => actions.showSuggestionsAgain(keys)}
-          />
-        );
-      })()}
+      <SuggestedTimingSection
+        routine={routine}
+        status={suggestedTimingFor(uiState, routine, Math.floor(uiState.nowMillis / 60_000) * 60_000)}
+        parentName={uiState.routines.find((r) => r.routine.id === routine.dependsOnRoutineId)?.routine.name ?? null}
+        use24Hour={uiState.settings.use24HourFormat}
+        onApply={(s) => actions.applySuggestion(routine.id, s)}
+        onDismiss={(s) => actions.dismissSuggestion(s.key)}
+        onShowAgain={(keys) => actions.showSuggestionsAgain(keys)}
+      />
 
       <RoutineStatsSection
         routine={routine}

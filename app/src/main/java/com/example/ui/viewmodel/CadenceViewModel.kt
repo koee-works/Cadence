@@ -35,7 +35,6 @@ import com.example.domain.engine.evaluateSetTimes
 import com.example.domain.model.FocusPack
 import com.example.ui.theme.ThemePreference
 import com.example.ui.util.TimeFormatters
-import com.example.ui.components.suggestionTarget
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -582,8 +581,8 @@ class CadenceViewModel(
 
     fun applySuggestion(routineId: Long, suggestion: TimeSuggestion) {
         viewModelScope.launch {
+            // The Suggested Timing section confirms the change itself, with Undo.
             repository.applySuggestion(routineId, suggestion)
-            bannerMessage.value = "Changed to ${suggestionTarget(suggestion, uiState.value.settings.use24HourFormat)}"
         }
     }
 

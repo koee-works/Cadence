@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Sparkles,
   ArrowUpRight,
   Check,
   ChevronDown,
@@ -34,6 +35,8 @@ interface RoutineTimerCardProps {
   onSnooze: () => void;
   onOpenDetail: () => void;
   onTagClick?: (tagId: number) => void;
+  /** A Suggested Timing suggestion is ready in this routine's details. */
+  suggestionReady?: boolean;
 }
 
 export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
@@ -49,6 +52,7 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
   onSnooze,
   onOpenDetail,
   onTagClick,
+  suggestionReady = false,
 }) => {
   const { routine, tags, dependsOnRoutine, downstreamRoutines, urgency, progressFraction, effectiveDueMillis, todayCount } =
     item;
@@ -122,18 +126,26 @@ export const RoutineTimerCard: React.FC<RoutineTimerCardProps> = ({
         />
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            className="font-display"
-            style={{
-              fontSize: 16,
-              fontWeight: 600,
-              color: 'var(--on-surface)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {routine.name}
+          <div className="row-gap-8" style={{ minWidth: 0 }}>
+            <div
+              className="font-display"
+              style={{
+                fontSize: 16,
+                fontWeight: 600,
+                color: 'var(--on-surface)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                minWidth: 0,
+              }}
+            >
+              {routine.name}
+            </div>
+            {suggestionReady && (
+              <span className="suggestion-hint" title="Suggested timing ready in details" role="img" aria-label="Suggested timing ready">
+                <Sparkles size={14} color={argbToCssHex(routine.colorArgb)} aria-hidden="true" />
+              </span>
+            )}
           </div>
 
           <div

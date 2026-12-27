@@ -3,7 +3,7 @@ import Foundation
 enum SuggestionKind: String { case setTime = "SET_TIME", interval = "INTERVAL", loopStart = "LOOP_START", delay = "DELAY" }
 
 /// A suggested change to a routine's schedule, with its evidence.
-struct TimeSuggestion: Equatable, Identifiable {
+struct TimeSuggestion: Hashable, Identifiable {
     /// Stable key for "Not now": routine + what it would change.
     let key: String
     let kind: SuggestionKind
@@ -55,7 +55,12 @@ enum ScheduleSuggestions {
     static let editCooldownDays = 14
     static let dismissDays = 30
     private static let aroundMinutes = 15
-    private static let maxGapIntervals = 2.5
+    /// Gaps longer than this many times the typical (median) gap — a night, a trip — aren't
+    /// evidence for an interval. Measured against what you actually do, not the setting, so a
+    /// badly set interval can still be corrected.
+    private static let maxGapTypical = 2.5
+    /// Recent weeks count most: a sample's weight halves every this many days.
+    static let recencyHalfLifeDays = 21.0
     private static let minute: Int64 = 60_000
     private static let day: Int64 = 86_400_000
 
@@ -64,13 +69,44 @@ enum ScheduleSuggestions {
 
     /// Why one candidate (one time, the interval, the start, the delay) gave no suggestion.
     private enum Outcome { case few(matched: Int, spanDays: Int, unit: SampleUnit), spread, fits }
-    private final class Trace { var items: [Outcome] = [] }
+    /// Collects why candidates gave nothing, and carries "now" for recency weighting.
+    private final class Trace {
+        let now: Int64
+        var items: [Outcome] = []
+        init(now: Int64) { self.now = now }
+    }
 
     private static func percentile(_ sorted: [Double], _ p: Double) -> Double {
         guard !sorted.isEmpty else { return 0 }
         let idx = Double(sorted.count - 1) * p
         let lo = Int(idx.rounded(.down)), hi = Int(idx.rounded(.up))
         return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - Double(lo))
+    }
+
+    /// Percentile of (value, weight) pairs. Generalises the linear (type 7) `percentile`: with
+    /// equal weights it gives exactly the same answer. Mirrors weightedPercentile in the TS engine.
+    static func weightedPercentile(_ items: [(value: Double, weight: Double)], _ p: Double) -> Double {
+        guard !items.isEmpty else { return 0 }
+        if items.count == 1 { return items[0].value }
+        let sorted = items.sorted { $0.value < $1.value }
+        let total = sorted.reduce(0) { $0 + $1.weight }
+        let span = total - sorted[sorted.count - 1].weight
+        guard span > 0 else { return sorted[sorted.count - 1].value }
+        var below = 0.0
+        var pos: [Double] = []
+        for x in sorted {
+            pos.append(below / span)
+            below += x.weight
+        }
+        for i in 1..<sorted.count where p <= pos[i] {
+            let f = pos[i] == pos[i - 1] ? 0 : (p - pos[i - 1]) / (pos[i] - pos[i - 1])
+            return sorted[i - 1].value + (sorted[i].value - sorted[i - 1].value) * f
+        }
+        return sorted[sorted.count - 1].value
+    }
+
+    private static func recencyWeight(_ at: Int64, now: Int64) -> Double {
+        pow(0.5, Double(max(0, now - at)) / Double(day) / recencyHalfLifeDays)
     }
 
     private static func roundTo(_ m: Double, _ step: Int) -> Int { Int((m / Double(step)).rounded()) * step }
@@ -92,10 +128,13 @@ enum ScheduleSuggestions {
             trace.items.append(.few(matched: samples.count, spanDays: spanDays, unit: unit))
             return nil
         }
+        // Median and spread lean towards recent weeks, so a routine that's changing is followed
+        // sooner; the counts (gates and "around N of M") stay plain.
         let sorted = samples.map(\.value).sorted()
-        let median = percentile(sorted, 0.5)
+        let weighted = samples.map { (value: $0.value, weight: recencyWeight($0.at, now: trace.now)) }
+        let median = weightedPercentile(weighted, 0.5)
         let spreadLimit = relativeSpread ? max(Double(maxSpreadMinutes), median / 2) : Double(maxSpreadMinutes)
-        guard percentile(sorted, 0.75) - percentile(sorted, 0.25) <= spreadLimit else {
+        guard weightedPercentile(weighted, 0.75) - weightedPercentile(weighted, 0.25) <= spreadLimit else {
             trace.items.append(.spread)
             return nil
         }
@@ -152,13 +191,13 @@ enum ScheduleSuggestions {
     private static func intervalSuggestion(_ routine: RoutineModel, _ logs: [Int64], sameDayOnly: Bool, minimum: Int, zone: TimeZone, trace: Trace) -> TimeSuggestion? {
         let cal = calendar(zone)
         let current = max(1, routine.intervalMinutes)
-        var samples: [Sample] = []
+        var gaps: [Sample] = []
         for i in logs.indices.dropFirst() {
             if sameDayOnly && dayKey(logs[i], cal) != dayKey(logs[i - 1], cal) { continue }
-            let gap = Double(logs[i] - logs[i - 1]) / Double(minute)
-            if gap > Double(current) * maxGapIntervals { continue }
-            samples.append(Sample(value: gap, at: logs[i]))
+            gaps.append(Sample(value: Double(logs[i] - logs[i - 1]) / Double(minute), at: logs[i]))
         }
+        let typical = percentile(gaps.map(\.value).sorted(), 0.5)
+        let samples = gaps.filter { $0.value <= typical * maxGapTypical }
         let median = samples.isEmpty ? Double(current) : percentile(samples.map(\.value).sorted(), 0.5)
         guard let s = shift(
             samples,
@@ -232,7 +271,7 @@ enum ScheduleSuggestions {
         }
         let from = max(routine.createdAtMillis, edited, nowMillis - Int64(lookbackDays) * day)
         let logs = logMillis.filter { $0 >= from && $0 <= nowMillis }.sorted()
-        let trace = Trace()
+        let trace = Trace(now: nowMillis)
         let all: [TimeSuggestion]
         switch routine.ruleType {
         case .setTimes:

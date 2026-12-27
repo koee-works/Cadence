@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.rounded.AutoAwesome
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.platform.LocalDensity
@@ -298,6 +299,8 @@ fun RoutineTimerCard(
     onSnooze: () -> Unit,
     onTagClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** A Suggested Timing suggestion is ready in this routine's details. */
+    suggestionReady: Boolean = false,
 ) {
     val routine = item.routine
     val accent = Color(routine.colorArgb.toULong())
@@ -376,13 +379,27 @@ fun RoutineTimerCard(
                     if (!expanded) {
                         // Collapsed: the name gets the whole line, and everything else sits
                         // on one line of whole pieces that wrap as units, never mid-word.
-                        Text(
-                            text = routine.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = routine.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (suggestionReady) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = "Suggested timing ready",
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),

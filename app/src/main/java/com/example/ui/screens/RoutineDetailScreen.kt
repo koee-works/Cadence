@@ -65,8 +65,8 @@ import com.example.domain.engine.ScheduleSuggestions
 import com.example.domain.engine.TimingStatus
 import com.example.domain.engine.TimeSuggestion
 import com.example.ui.components.RoutineStatsCard
-import com.example.ui.components.ScheduleSuggestionCard
-import com.example.ui.components.SuggestedTimingStatusCard
+import com.example.ui.components.SuggestedTimingSection
+import com.example.ui.util.suggestedTimingFor
 import com.example.ui.components.SetTimesPanel
 import com.example.R
 import com.example.data.local.entity.AlertQuality
@@ -113,26 +113,13 @@ fun RoutineDetailScreen(
     }
     val parentName = uiState.routines.firstOrNull { it.routine.id == parentId }?.routine?.name
 
-    // Suggestions show to the profile's owner only (docs/insights.md). Worked out once a minute.
+    // Suggestions show to the profile's owner only (docs/insights.md). Worked out once a minute,
+    // by the same helper as the Today card's hint.
     val minute = uiState.nowMillis / 60_000L
-    val profile = uiState.activeProfile
-    val isShared = (profile?.memberUidsList()?.size ?: 0) > 1
-    val isOwner = !isShared || (profile?.ownerUid != null && profile.ownerUid == uiState.currentUserUid)
     val suggestionRoutine = item?.routine
-    val timing = remember(suggestionRoutine, routineLogs, parentLogs, uiState.settings.dismissedSuggestions, uiState.settings.scheduleEditedAt, isOwner, minute) {
-        suggestionRoutine?.let { r ->
-            ScheduleSuggestions.timingStatus(
-                routine = r,
-                logMillis = routineLogs.map { it.loggedAtMillis },
-                nowMillis = minute * 60_000L,
-                isOwner = isOwner,
-                parentLogMillis = parentLogs.map { it.loggedAtMillis },
-                dismissed = uiState.settings.dismissedSuggestions,
-                scheduleEditedAtMillis = uiState.settings.scheduleEditedAt[r.syncUuid],
-            )
-        }
+    val timing = remember(suggestionRoutine, uiState.allLogs, uiState.settings, uiState.activeProfile, uiState.currentUserUid, minute) {
+        suggestionRoutine?.let { suggestedTimingFor(uiState, it, minute * 60_000L) }
     }
-    val suggestions = (timing as? TimingStatus.Suggestions)?.suggestions.orEmpty()
     var showNoteDialog by remember { mutableStateOf(false) }
     var editingLog by remember { mutableStateOf<EventLogEntity?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -313,20 +300,18 @@ fun RoutineDetailScreen(
                         }
                     }
 
-                    if (timing != null && timing !is TimingStatus.Suggestions && timing != TimingStatus.NoSchedule) {
+                    if (timing != null && timing != TimingStatus.NoSchedule) {
                         item(key = "suggested_timing") {
-                            SuggestedTimingStatusCard(status = timing, onShowAgain = onShowSuggestionsAgain)
+                            SuggestedTimingSection(
+                                status = timing,
+                                accent = Color(routine.colorArgb.toULong()),
+                                parentName = parentName,
+                                use24Hour = uiState.settings.use24HourFormat,
+                                onApply = { onApplySuggestion(routine.id, it) },
+                                onDismiss = { onDismissSuggestion(it.key) },
+                                onShowAgain = onShowSuggestionsAgain,
+                            )
                         }
-                    }
-
-                    items(suggestions, key = { it.key }) { suggestion ->
-                        ScheduleSuggestionCard(
-                            suggestion = suggestion,
-                            parentName = parentName,
-                            use24Hour = uiState.settings.use24HourFormat,
-                            onApply = { onApplySuggestion(routine.id, suggestion) },
-                            onDismiss = { onDismissSuggestion(suggestion.key) },
-                        )
                     }
 
                     item {

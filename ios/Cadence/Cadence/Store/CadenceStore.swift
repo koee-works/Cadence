@@ -758,9 +758,10 @@ final class CadenceStore {
         switch suggestion.kind {
         case .setTime:
             guard let schedule = routine.setTimesSchedule else { return }
-            // A changed At Set Times schedule restarts the missed tally.
+            // Restart the missed tally, not the 14-day suggestion wait, so the routine's other
+            // suggestions stay (docs/insights.md).
             var next = ScheduleSuggestions.apply(schedule, suggestion)
-            next.editedAtMillis = now
+            next.tallyResetAtMillis = now
             routine.setTimesJson = next.toJsonString()
         case .interval, .loopStart, .delay:
             let oldDelay = routine.dependencyDelayMinutes

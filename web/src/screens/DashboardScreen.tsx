@@ -16,6 +16,7 @@ import { TagChipPill } from '../components/TagChipPill';
 import { EventLog, Routine } from '../models/types';
 import { getNotificationPermissionState } from '../notifications/browserAlerts';
 import { useCadenceStore } from '../store/useCadenceStore';
+import { suggestedTimingFor } from '../utils/suggestedTiming';
 import { argbToCssHex, argbWithAlpha } from '../utils/colorCodec';
 import { RoutineIcon } from '../utils/routineIcons';
 import {
@@ -45,6 +46,19 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const { uiState, actions } = useCadenceStore();
   const [quickLogTarget, setQuickLogTarget] = useState<Routine | null>(null);
   const [editingLog, setEditingLog] = useState<EventLog | null>(null);
+
+  // Routines with a Suggested Timing suggestion ready, for the sparkle on their card.
+  const suggestionMinute = Math.floor(uiState.nowMillis / 60_000);
+  const suggestionReady = useMemo(
+    () =>
+      new Set(
+        uiState.routines
+          .filter((r) => suggestedTimingFor(uiState, r.routine, suggestionMinute * 60_000).kind === 'suggestions')
+          .map((r) => r.routine.id),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [uiState.routines, uiState.allLogs, uiState.settings, uiState.activeProfile, uiState.currentUserUid, suggestionMinute],
+  );
 
   const filteredRoutines = useMemo(() => {
     if (uiState.selectedDashboardTagId == null) return uiState.routines;
@@ -283,6 +297,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               onSnooze={() => actions.snoozeRoutine(item.routine.id)}
               onOpenDetail={() => onOpenRoutineDetail(item.routine.id)}
               onTagClick={onOpenTagDetail}
+              suggestionReady={suggestionReady.has(item.routine.id)}
             />
           ))}
         </div>
@@ -311,6 +326,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 onSnooze={() => actions.snoozeRoutine(item.routine.id)}
                 onOpenDetail={() => onOpenRoutineDetail(item.routine.id)}
                 onTagClick={onOpenTagDetail}
+                suggestionReady={suggestionReady.has(item.routine.id)}
               />
             ))}
           </div>

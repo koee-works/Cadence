@@ -1021,7 +1021,8 @@ class CadenceRepository(
             val schedule = routine.setTimesSchedule() ?: return
             routineDao.updateRoutine(
                 routine.copy(
-                    setTimesJson = ScheduleSuggestions.apply(schedule, suggestion).copy(editedAtMillis = now).toJson().toString(),
+                    // Restart the missed tally, not the 14-day suggestion wait (docs/insights.md).
+                    setTimesJson = ScheduleSuggestions.apply(schedule, suggestion).copy(tallyResetAtMillis = now).toJson().toString(),
                     updatedAtMillis = now,
                 ),
             )

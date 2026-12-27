@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +21,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
@@ -79,56 +97,6 @@ private fun suggestionText(s: TimeSuggestion, use24Hour: Boolean, parentName: St
     }
 }
 
-/** A smart schedule suggestion with its evidence, Apply and Not now. */
-@Composable
-fun ScheduleSuggestionCard(
-    suggestion: TimeSuggestion,
-    parentName: String?,
-    use24Hour: Boolean,
-    onApply: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val t = suggestionText(suggestion, use24Hour, parentName)
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = LocalCadenceColors.current.cardSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(
-                    Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    // Optical: +2dp drops the 18dp icon onto the first line's cap-height centre (spacing skill, optical-offsets.md).
-                    modifier = Modifier.size(18.dp).padding(top = 2.dp),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        buildAnnotatedString {
-                            append(t.lead)
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(t.value) }
-                            append(t.rest)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(t.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onDismiss) { Text("Hide for 30 Days") }
-                Button(onClick = onApply) { Text(t.button) }
-            }
-        }
-    }
-}
-
-
 private fun shortDate(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
         .format(DateTimeFormatter.ofPattern("MMM d"))
@@ -148,7 +116,7 @@ fun timingStatusText(status: TimingStatus): String? = when (status) {
             SampleUnit.CHAINS -> "logs after its prerequisite"
         }
         val days = if (status.spanDays == 1) "day" else "days"
-        val gapNote = if (status.unit == SampleUnit.GAPS) " Gaps longer than 2.5× the interval, like overnight, don’t count." else ""
+        val gapNote = if (status.unit == SampleUnit.GAPS) " Gaps much longer than usual, like overnight, don’t count." else ""
         "Cadence needs ${ScheduleSuggestions.MIN_MATCHED_LOGS} $what over ${ScheduleSuggestions.MIN_SPAN_DAYS} days to suggest " +
             "a better time. So far: ${status.samples}, over ${status.spanDays} $days.$gapNote"
     }
@@ -156,37 +124,171 @@ fun timingStatusText(status: TimingStatus): String? = when (status) {
     TimingStatus.Matches -> "Your schedule already matches when you log this. Nothing to change."
 }
 
-/** The Suggested Timing row when there's nothing to apply: why, and Show Again for hidden ones. */
+/** What a suggestion changes, as a short label: "Interval", "8:00 AM time", … Mirrors the web. */
+fun suggestionSubject(s: TimeSuggestion, use24Hour: Boolean, parentName: String?): String = when (s.kind) {
+    SuggestionKind.SET_TIME -> "${TimeFormatters.formatMinuteOfDay(s.fromMinutes, use24Hour)} time"
+    SuggestionKind.INTERVAL -> "Interval"
+    SuggestionKind.LOOP_START -> "Loop start"
+    SuggestionKind.DELAY -> "Delay after ${parentName ?: "its prerequisite"}"
+}
+
+private fun suggestionCurrent(s: TimeSuggestion, use24Hour: Boolean): String = when {
+    s.kind == SuggestionKind.SET_TIME || s.kind == SuggestionKind.LOOP_START -> TimeFormatters.formatMinuteOfDay(s.fromMinutes, use24Hour)
+    s.kind == SuggestionKind.DELAY && s.fromMinutes == 0 -> "No delay"
+    else -> TimeFormatters.formatDurationMinutes(s.fromMinutes)
+}
+
+/** The same change, reversed: what Undo applies. */
+fun TimeSuggestion.reversed(): TimeSuggestion = copy(fromMinutes = toMinutes, toMinutes = fromMinutes)
+
+/** Black or white, whichever reads better on [c]. */
+private fun readableOn(c: Color): Color {
+    val l = c.luminance()
+    return if (1.05f / (l + 0.05f) >= (l + 0.05f) / 0.05f) Color.White else Color.Black
+}
+
+/**
+ * Suggested Timing in a routine's details: one section, tinted with the routine's colour.
+ * Shows each suggestion (before → after, evidence, Apply / Hide), or why there's none, and
+ * an Undo line for anything applied while you're here. On-Demand routines show nothing.
+ * Mirrors SuggestedTimingSection on the web.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SuggestedTimingStatusCard(status: TimingStatus, onShowAgain: (List<String>) -> Unit) {
-    val text = timingStatusText(status) ?: return
+fun SuggestedTimingSection(
+    status: TimingStatus,
+    accent: Color,
+    parentName: String?,
+    use24Hour: Boolean,
+    onApply: (TimeSuggestion) -> Unit,
+    onDismiss: (TimeSuggestion) -> Unit,
+    onShowAgain: (List<String>) -> Unit,
+) {
+    if (status == TimingStatus.NoSchedule) return
+    // Changes applied on this visit, newest first, so each can be undone.
+    var applied by remember { mutableStateOf(listOf<TimeSuggestion>()) }
+    val extended = LocalCadenceColors.current
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = LocalCadenceColors.current.cardSurface,
-        border = BorderStroke(1.dp, LocalCadenceColors.current.cardBorder),
-        modifier = Modifier.fillMaxWidth(),
+        color = accent.copy(alpha = 0.14f).compositeOver(extended.cardSurface),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f)),
+        modifier = Modifier.fillMaxWidth().testTag("suggested_timing"),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                Text(
+                    "Suggested Timing",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() },
                 )
-                Text("Suggested Timing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
-            Text(text, style = MaterialTheme.typography.bodyMedium)
+
+            applied.forEach { s ->
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            buildAnnotatedString {
+                                append("${suggestionSubject(s, use24Hour, parentName)} changed to ")
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(suggestionTarget(s, use24Hour)) }
+                                append(".")
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        TextButton(
+                            onClick = {
+                                onApply(s.reversed())
+                                applied = applied - s
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                        ) { Text("Undo") }
+                    }
+                }
+            }
+
+            when (status) {
+                is TimingStatus.Suggestions -> status.suggestions.forEachIndexed { i, s ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    val t = suggestionText(s, use24Hour, parentName)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            suggestionSubject(s, use24Hour, parentName),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                contentDescription = "From ${suggestionCurrent(s, use24Hour)} to ${suggestionTarget(s, use24Hour)}"
+                            },
+                        ) {
+                            Text(
+                                suggestionCurrent(s, use24Hour),
+                                style = MaterialTheme.typography.bodyLarge.copy(textDecoration = TextDecoration.LineThrough),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                            Text(
+                                "→",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                            Text(
+                                suggestionTarget(s, use24Hour),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                        }
+                        Text(
+                            buildAnnotatedString {
+                                append(t.lead)
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(t.value) }
+                                append(t.rest)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = 4.dp),
+                        ) {
+                            Button(
+                                onClick = {
+                                    onApply(s)
+                                    applied = listOf(s) + applied
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent)),
+                            ) { Text(t.button) }
+                            TextButton(
+                                onClick = { onDismiss(s) },
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                            ) { Text("Hide for 30 Days") }
+                        }
+                    }
+                }
+                else -> timingStatusText(status)?.let { text ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(text, style = MaterialTheme.typography.bodyMedium)
+                        if (status is TimingStatus.Hidden) {
+                            FilledTonalButton(onClick = { onShowAgain(status.keys) }) { Text("Show Again") }
+                        }
+                    }
+                }
+            }
+
             Text(
-                "Looks at your logs from the last ${ScheduleSuggestions.LOOKBACK_DAYS} days.",
+                "Based on your logs from the last ${ScheduleSuggestions.LOOKBACK_DAYS} days. Recent weeks count most.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (status is TimingStatus.Hidden) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    FilledTonalButton(onClick = { onShowAgain(status.keys) }) { Text("Show Again") }
-                }
-            }
         }
     }
 }

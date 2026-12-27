@@ -35,8 +35,14 @@ export const EDIT_COOLDOWN_DAYS = 14;
 export const DISMISS_DAYS = 30;
 /** A sample this close to the suggested value counts as "around" it in the explanation. */
 const AROUND_MINUTES = 15;
-/** Gaps longer than this many intervals (a night, a trip) aren't evidence for an interval. */
-const MAX_GAP_INTERVALS = 2.5;
+/**
+ * Gaps longer than this many times the typical (median) gap — a night, a trip — aren't
+ * evidence for an interval. Measured against what you actually do, not the setting, so a
+ * badly set interval can still be corrected.
+ */
+const MAX_GAP_TYPICAL = 2.5;
+/** Recent weeks count most: a sample's weight halves every this many days. */
+export const RECENCY_HALF_LIFE_DAYS = 21;
 
 export type SuggestionKind = 'SET_TIME' | 'INTERVAL' | 'LOOP_START' | 'DELAY';
 
@@ -104,12 +110,42 @@ function localDayKey(millis: number): string {
 }
 
 /**
+ * Percentile of weighted values. Generalises the linear (type 7) percentile used elsewhere:
+ * with equal weights it gives exactly the same answer. Keep in step with the Kotlin/Swift ports.
+ */
+export function weightedPercentile(items: { value: number; weight: number }[], p: number): number {
+  if (items.length === 0) return 0;
+  if (items.length === 1) return items[0].value;
+  const sorted = [...items].sort((a, b) => a.value - b.value);
+  const total = sorted.reduce((sum, x) => sum + x.weight, 0);
+  const span = total - sorted[sorted.length - 1].weight;
+  if (span <= 0) return sorted[sorted.length - 1].value;
+  // Position of each value on 0..1: the weight below it, over the weight below the last.
+  let below = 0;
+  const pos = sorted.map((x) => {
+    const at = below / span;
+    below += x.weight;
+    return at;
+  });
+  for (let i = 1; i < sorted.length; i++) {
+    if (p <= pos[i]) {
+      const f = pos[i] === pos[i - 1] ? 0 : (p - pos[i - 1]) / (pos[i] - pos[i - 1]);
+      return sorted[i - 1].value + (sorted[i].value - sorted[i - 1].value) * f;
+    }
+  }
+  return sorted[sorted.length - 1].value;
+}
+
+const recencyWeight = (at: number, now: number) => 0.5 ** (Math.max(0, now - at) / DAY / RECENCY_HALF_LIFE_DAYS);
+
+/**
  * The common test: enough samples over enough days, consistent, and far enough from the
  * current value. Returns the suggested value and its evidence, or null.
  */
 function shift(
   samples: Sample[],
   current: number,
+  now: number,
   opts: { step: number; minShift: number; unit: SampleUnit; relativeSpread?: boolean; aroundTolerance?: (to: number) => number },
   trace: Outcome[],
 ): { to: number; matched: number; around: number; spanDays: number } | null {
@@ -119,10 +155,13 @@ function shift(
     trace.push({ reason: 'few', matched: samples.length, spanDays, unit: opts.unit });
     return null;
   }
+  // Median and spread lean towards recent weeks, so a routine that's changing is followed
+  // sooner; the counts (gates and "around N of M") stay plain.
   const sorted = samples.map((s) => s.value).sort((a, b) => a - b);
-  const median = percentile(sorted, 0.5);
+  const weighted = samples.map((s) => ({ value: s.value, weight: recencyWeight(s.at, now) }));
+  const median = weightedPercentile(weighted, 0.5);
   const spreadLimit = opts.relativeSpread ? Math.max(MAX_SPREAD_MINUTES, median / 2) : MAX_SPREAD_MINUTES;
-  if (percentile(sorted, 0.75) - percentile(sorted, 0.25) > spreadLimit) {
+  if (weightedPercentile(weighted, 0.75) - weightedPercentile(weighted, 0.25) > spreadLimit) {
     trace.push({ reason: 'spread' });
     return null;
   }
@@ -150,7 +189,7 @@ function setTimeSuggestions(input: SuggestionInput, schedule: SetTimesConfig, fr
   const times = [...new Set(schedule.timesMinutes)].sort((a, b) => a - b);
   const out: TimeSuggestion[] = [];
   for (const t of times) {
-    const s = shift(byTime.get(t) ?? [], 0, { step: 5, minShift: MIN_SHIFT_MINUTES, unit: 'logs' }, trace);
+    const s = shift(byTime.get(t) ?? [], 0, nowMillis, { step: 5, minShift: MIN_SHIFT_MINUTES, unit: 'logs' }, trace);
     if (!s) continue;
     const to = wrap(t + s.to);
     // Don't land on or cross another of the routine's times.
@@ -178,15 +217,15 @@ function intervalSuggestion(
 ): TimeSuggestion | null {
   const { routine } = input;
   const current = Math.max(1, routine.intervalMinutes);
-  const samples: Sample[] = [];
+  const gaps: Sample[] = [];
   for (let i = 1; i < logs.length; i++) {
     if (sameDayOnly && localDayKey(logs[i]) !== localDayKey(logs[i - 1])) continue;
-    const gap = (logs[i] - logs[i - 1]) / MINUTE;
-    if (gap > current * MAX_GAP_INTERVALS) continue;
-    samples.push({ value: gap, at: logs[i] });
+    gaps.push({ value: (logs[i] - logs[i - 1]) / MINUTE, at: logs[i] });
   }
+  const typical = percentile(gaps.map((g) => g.value).sort((a, b) => a - b), 0.5);
+  const samples = gaps.filter((g) => g.value <= typical * MAX_GAP_TYPICAL);
   const median = samples.length ? percentile(samples.map((s) => s.value).sort((a, b) => a - b), 0.5) : current;
-  const s = shift(samples, current, {
+  const s = shift(samples, current, input.nowMillis, {
     step: intervalStep(median),
     minShift: intervalMinShift(current),
     unit: 'gaps',
@@ -206,7 +245,7 @@ function loopStartSuggestion(input: SuggestionInput, logs: number[], trace: Outc
   const firstByDay = new Map<string, number>();
   for (const t of logs) if (!firstByDay.has(localDayKey(t))) firstByDay.set(localDayKey(t), t);
   const samples = [...firstByDay.values()].map((t) => ({ value: localMinuteOfDay(t), at: t }));
-  const s = shift(samples, routine.loopWindowStartMinutes, { step: 5, minShift: MIN_SHIFT_MINUTES, unit: 'days' }, trace);
+  const s = shift(samples, routine.loopWindowStartMinutes, input.nowMillis, { step: 5, minShift: MIN_SHIFT_MINUTES, unit: 'days' }, trace);
   if (!s) return null;
   // Keep at least one interval inside the window.
   if (s.to + Math.max(15, routine.intervalMinutes) > routine.loopWindowEndMinutes) {
@@ -229,7 +268,7 @@ function delaySuggestion(input: SuggestionInput, logs: number[], from: number, t
     if (logs[li] < next) samples.push({ value: (logs[li] - parents[p]) / MINUTE, at: logs[li] });
   }
   const current = Math.max(0, routine.dependencyDelayMinutes);
-  const s = shift(samples, current, { step: 5, minShift: MIN_SHIFT_MINUTES, unit: 'chains' }, trace);
+  const s = shift(samples, current, input.nowMillis, { step: 5, minShift: MIN_SHIFT_MINUTES, unit: 'chains' }, trace);
   if (!s) return null;
   return { key: `${routine.syncUuid}:DELAY`, kind: 'DELAY', fromMinutes: current, toMinutes: Math.max(0, s.to), matched: s.matched, around: s.around, spanDays: s.spanDays };
 }
