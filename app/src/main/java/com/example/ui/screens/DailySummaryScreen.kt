@@ -791,7 +791,7 @@ private fun UpcomingHourRow(
     val node = when {
         overdueRow -> extended.overdueContent
         isNowHour -> primary
-        first != null -> Color(first.routine.colorArgb)
+        first != null -> Color(first.routine.colorArgb.toULong())
         else -> MaterialTheme.colorScheme.outlineVariant
     }
     val label = if (overdueRow) {
@@ -875,7 +875,7 @@ private fun UpcomingEventCard(
     onClick: () -> Unit,
 ) {
     val extended = LocalCadenceColors.current
-    val accent = Color(item.routine.colorArgb)
+    val accent = Color(item.routine.colorArgb.toULong())
     val clock = TimeFormatters.formatClockTime(o.atMillis, use24Hour)
     val detail = if (o.status == OccurrenceStatus.OVERDUE) {
         val span = TimeFormatters.formatCountdown(dueAtMillis = o.atMillis, nowMillis = nowMillis, showSeconds = false)
