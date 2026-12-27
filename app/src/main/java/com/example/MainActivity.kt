@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -286,7 +287,10 @@ fun CadenceApp(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
+                        .padding(innerPadding)
+                        // Mark the system-bar space as used, so screens with their own top
+                        // bar (detail, editor) don't add the status-bar gap a second time.
+                        .consumeWindowInsets(innerPadding),
                 ) {
                     if (isTopLevel && useNavigationRail) {
                         NavigationRail(modifier = Modifier.fillMaxHeight()) {
