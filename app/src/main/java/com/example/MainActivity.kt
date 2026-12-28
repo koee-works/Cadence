@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -130,12 +131,30 @@ private val TOP_DESTINATIONS = listOf(
     ),
 )
 
+/** Where a notification or widget tap asked to go. [seq] makes repeated taps distinct. */
+data class LaunchRequest(val routineId: Long?, val openSummary: Boolean, val seq: Long = System.nanoTime())
+
 class MainActivity : ComponentActivity() {
+    // Set from the launching intent, and again from onNewIntent when Cadence is already open
+    // (it's singleTop, so widget and notification taps arrive there instead of onCreate).
+    private val launchRequest = mutableStateOf<LaunchRequest?>(null)
+
+    private fun parseLaunch(intent: Intent?): LaunchRequest? {
+        val routineId = intent?.getLongExtra(NotificationHelper.EXTRA_ROUTINE_ID, -1L)?.takeIf { it > 0L }
+        val summary = intent?.getBooleanExtra(EXTRA_OPEN_SUMMARY, false) == true
+        return if (routineId != null || summary) LaunchRequest(routineId, summary) else null
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        parseLaunch(intent)?.let { launchRequest.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val initialRoutineId = intent?.getLongExtra(NotificationHelper.EXTRA_ROUTINE_ID, -1L)
-            ?.takeIf { it > 0L }
+        if (savedInstanceState == null) launchRequest.value = parseLaunch(intent)
 
         setContent {
             val app = application as CadenceApplication
@@ -148,16 +167,23 @@ class MainActivity : ComponentActivity() {
             )
             CadenceApp(
                 viewModel = viewModel,
-                initialRoutineId = initialRoutineId,
+                launchRequest = launchRequest.value,
+                onLaunchHandled = { launchRequest.value = null },
             )
         }
+    }
+
+    companion object {
+        /** Widget tap: open the Summary tab. */
+        const val EXTRA_OPEN_SUMMARY = "extra_open_summary"
     }
 }
 
 @Composable
 fun CadenceApp(
     viewModel: CadenceViewModel,
-    initialRoutineId: Long? = null,
+    launchRequest: LaunchRequest? = null,
+    onLaunchHandled: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -203,11 +229,17 @@ fun CadenceApp(
         viewModel.dismissBanner()
     }
 
-    LaunchedEffect(initialRoutineId) {
-        if (initialRoutineId != null) {
-            viewModel.ensureProfileForRoutine(initialRoutineId)
-            navController.navigate(CadenceRoutes.routineDetail(initialRoutineId))
+    // A notification or widget asked to open a routine, or the Summary tab.
+    LaunchedEffect(launchRequest) {
+        val request = launchRequest ?: return@LaunchedEffect
+        val routineId = request.routineId
+        if (routineId != null) {
+            viewModel.ensureProfileForRoutine(routineId)
+            navController.navigate(CadenceRoutes.routineDetail(routineId)) { launchSingleTop = true }
+        } else if (request.openSummary) {
+            navController.navigate(CadenceRoutes.ROUTE_SUMMARY) { launchSingleTop = true }
         }
+        onLaunchHandled()
     }
 
     CadenceTheme(
