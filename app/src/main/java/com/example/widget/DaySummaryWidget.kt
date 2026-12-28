@@ -64,7 +64,7 @@ class DaySummaryWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun SummaryContent(s: WidgetSnapshot) {
+internal fun SummaryContent(s: WidgetSnapshot) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
     val nowHour = Instant.ofEpochMilli(s.nowMillis).atZone(zone).hour

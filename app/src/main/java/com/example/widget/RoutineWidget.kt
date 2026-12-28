@@ -104,7 +104,7 @@ private fun chooseRoutineIntent(context: Context, appWidgetId: Int) =
     }
 
 @Composable
-private fun EmptyWidget(message: String, onTap: Action) {
+internal fun EmptyWidget(message: String, onTap: Action) {
     Box(
         modifier = GlanceModifier.fillMaxSize().appWidgetBackground()
             .background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp)
@@ -119,7 +119,7 @@ private fun EmptyWidget(message: String, onTap: Action) {
 }
 
 @Composable
-private fun RoutineContent(r: WidgetRoutine, s: WidgetSnapshot) {
+internal fun RoutineContent(r: WidgetRoutine, s: WidgetSnapshot) {
     val context = LocalContext.current
     val wide = LocalSize.current.width >= 200.dp
     val accent = routineColor(r.colorArgb)

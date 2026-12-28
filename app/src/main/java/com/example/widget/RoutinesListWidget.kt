@@ -61,7 +61,7 @@ class RoutinesListWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun ListContent(s: WidgetSnapshot) {
+internal fun ListContent(s: WidgetSnapshot) {
     val context = LocalContext.current
     val due = s.routines.count { it.urgency == RoutineUrgency.OVERDUE || it.urgency == RoutineUrgency.DUE_SOON }
     Column(
