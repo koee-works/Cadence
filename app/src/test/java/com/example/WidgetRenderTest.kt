@@ -40,7 +40,7 @@ class WidgetRenderTest {
         setAppWidgetSize(DpSize(110.dp, 110.dp))
         provideComposable { RoutineContent(feeding, snapshot) }
         onNode(hasText("Feeding")).assertExists()
-        onNode(hasText("Overdue", substring = true)).assertExists()
+        onNode(hasText("Overdue")).assertExists()
         onNode(hasContentDescription("Log Feeding")).assertExists()
         onNode(hasContentDescription("Open Feeding")).assertExists()
     }
