@@ -134,8 +134,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Cache Robolectric Android jars
+        # Robolectric downloads a ~100 MB android-all jar from Maven Central during tests; a dropped
+        # download fails every Robolectric test. Keep it between runs.
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
       - name: Android unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        # One retry: the first run fetches Robolectric's jar, which occasionally drops mid-download.
+        run: ./gradlew :app:testDebugUnitTest --no-daemon || { echo "::warning::Retrying after a failed test run (usually a dropped Robolectric download)"; ./gradlew :app:testDebugUnitTest --no-daemon; }
 
   web:
     name: Build web app
