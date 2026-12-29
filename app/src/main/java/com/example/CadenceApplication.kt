@@ -1,6 +1,15 @@
 package com.example
 
 import android.app.Application
+import com.example.widget.CadenceWidgets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import com.example.data.local.CadenceDatabase
 import com.example.data.preferences.SettingsDataStore
 import com.example.data.repository.CadenceRepository
@@ -68,5 +77,25 @@ class CadenceApplication : Application() {
         NotificationHelper.ensureChannels(this)
         repository.setMutationListener { syncCoordinator.onLocalDataChanged() }
         syncCoordinator.startRealtimeSharedSyncObserver()
+        observeForWidgets()
+    }
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Home-screen widgets redraw after any change to routines, logs or settings, wherever it
+     * came from: the app, a widget's Log button, or sync from another device.
+     */
+    @OptIn(FlowPreview::class)
+    private fun observeForWidgets() {
+        appScope.launch {
+            combine(
+                repository.observeAllRoutinesWithTags(),
+                repository.observeAllLogs().map { it.size to it.maxOfOrNull { l -> l.loggedAtMillis } },
+                settingsDataStore.settingsFlow,
+            ) { _, _, _ -> Unit }
+                .debounce(750)
+                .collect { CadenceWidgets.updateAll(this@CadenceApplication) }
+        }
     }
 }

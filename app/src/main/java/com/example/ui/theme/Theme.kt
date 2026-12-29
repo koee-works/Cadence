@@ -74,7 +74,7 @@ private val DarkExtendedColors = CadenceExtendedColors(
 
 val LocalCadenceColors = staticCompositionLocalOf { LightExtendedColors }
 
-private val DarkColorScheme = darkColorScheme(
+internal val DarkColorScheme = darkColorScheme(
     primary = MintPrimaryDark,
     onPrimary = MintOnPrimaryDark,
     primaryContainer = MintPrimaryContainerDark,
@@ -106,7 +106,7 @@ private val DarkColorScheme = darkColorScheme(
     onErrorContainer = OnErrorContainerDark,
 )
 
-private val LightColorScheme = lightColorScheme(
+internal val LightColorScheme = lightColorScheme(
     primary = SagePrimaryLight,
     onPrimary = SageOnPrimaryLight,
     primaryContainer = SagePrimaryContainerLight,
